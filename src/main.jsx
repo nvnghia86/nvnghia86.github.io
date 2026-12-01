@@ -35,6 +35,7 @@ import QuizSetManagement from './QuizSetManagement';
 import LandingPage from './LandingPage';
 import GeometryDiagram from './GeometryDiagram';
 import HomeworkManagement from './HomeworkManagement';
+import StudentHomework from './StudentHomework';
 import { HeadTiltStudent, HeadTiltTeacherSetup } from './HeadTiltGame';
 import { PoseArenaStudent, PoseArenaTeacherSetup } from './PoseArenaGame';
 import { GameRoomBuilder } from './GameRoomBuilder';
@@ -280,6 +281,7 @@ window.history.pushState = (...args) => { nativePushState(...args); window.dispa
 QuizSets = QuizSetManagement;
 Classes = ClassManagement;
 Assignments = HomeworkManagement;
+StudentAssignments = StudentHomework;
 function PreferenceSwitcher({ mode, onThemeChange }) {
   const { t } = useTranslation();
   const [locale, setLocale] = useState(i18n.language?.startsWith('en') ? 'en' : 'vi');

@@ -10,6 +10,6 @@ export default function QuestionMedia({ question }) {
   const image = typeof source === 'string' && /^(https?:\/\/|data:image\/(png|jpeg|webp|gif);base64,|\/[^/])/i.test(source) ? source : null;
   if (!image && !question.geometry?.elements?.length) return null;
   return <div className="question-media">{image && <img src={image} alt={t('ai.geometryAlt')} />}
-    <GeometryDiagram geometry={question.geometry} ariaLabel={t('ai.geometryAlt')} />
+    {!image && <GeometryDiagram geometry={question.geometry} ariaLabel={t('ai.geometryAlt')} />}
   </div>;
 }

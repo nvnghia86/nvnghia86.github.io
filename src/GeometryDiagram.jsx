@@ -47,11 +47,16 @@ export default function GeometryDiagram({ geometry, className = '', ariaLabel })
   const containerRef = useRef(null);
   useEffect(() => {
     if (!containerRef.current || !geometry?.elements?.length) return undefined;
+    const el = containerRef.current;
     let board;
-    const dispose = () => { try { if (board) JXG.JSXGraph.freeBoard(board); } catch {} };
+    const dispose = () => {
+      try { if (board) JXG.JSXGraph.freeBoard(board); } catch {}
+      if (el) el.innerHTML = '';
+    };
     try {
+      el.innerHTML = '';
       const box = Array.isArray(geometry.boundingBox) && geometry.boundingBox.length === 4 && geometry.boundingBox.every(Number.isFinite) && geometry.boundingBox[0] < geometry.boundingBox[2] && geometry.boundingBox[1] > geometry.boundingBox[3] ? geometry.boundingBox : DEFAULT_BOX;
-      board = JXG.JSXGraph.initBoard(containerRef.current, {
+      board = JXG.JSXGraph.initBoard(el, {
         boundingbox: box,
         axis: Boolean(geometry.axis),
         grid: Boolean(geometry.grid),

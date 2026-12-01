@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import GeometryDiagram from './GeometryDiagram';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-const ALL_GRADES = ['1', '2', '3', '4', '5'];
+const ALL_GRADES = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 const ALL_SUBJECTS = ['Toán học', 'Tiếng Việt', 'Tiếng Anh'];
 const ALL_TYPES = [
   { id: 'multiple-choice', label: 'Trắc nghiệm · 4 đáp án' },
@@ -567,8 +567,14 @@ export default function MasterBulkAiQuiz({ onError }) {
         {/* 1. Multi-Grade */}
         <div className="field wide">
           <div className="bulk-section-head">
-            <b>1. Chọn khối lớp ({grades.length}/5)</b>
+            <b>1. Chọn khối lớp ({grades.length}/{ALL_GRADES.length})</b>
             <div className="bulk-quick-links">
+              <button type="button" className="text-button" onClick={() => setGrades(['1', '2', '3', '4', '5'])}>
+                Tiểu học (1–5)
+              </button>
+              <button type="button" className="text-button" onClick={() => setGrades(['6', '7', '8', '9', '10', '11', '12'])}>
+                THCS & THPT (6–12)
+              </button>
               <button type="button" className="text-button" onClick={() => setGrades([...ALL_GRADES])}>
                 Chọn tất cả
               </button>
@@ -585,7 +591,7 @@ export default function MasterBulkAiQuiz({ onError }) {
                   checked={grades.includes(grade)}
                   onChange={() => setGrades(prev => toggleItem(prev, grade))}
                 />
-                <span>Lớp {grade}</span>
+                <span>{grade === '0' ? 'Mầm non' : `Lớp ${grade}`}</span>
               </label>
             ))}
           </div>

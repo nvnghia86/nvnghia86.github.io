@@ -59,13 +59,17 @@ export default function ExamBuilder({ api, apiBase, onError }) {
 
   function resetGenerated() { setQuestions([]); setPassage(null); setWriting(null); setNotice(''); }
   function updateForm(field, value) {
+    let nextGrade = field === 'grade' ? value : form.grade;
+    if (field === 'subject' && value !== 'Tiếng Anh' && !['1', '2', '3', '4', '5'].includes(nextGrade)) {
+      nextGrade = '4';
+    }
     if (field === 'subject' || field === 'grade') {
       const nextSubject = field === 'subject' ? value : form.subject;
       setSelectedLessons([]); setLessons([]); setMapping(initialMapping(nextSubject));
       if (field === 'subject') { setCells(initialCells(nextSubject)); setTypeTotals({ 'multiple-choice': 0, essay: 0 }); }
       setPassageLessonId(''); setWritingLessonId('');
     }
-    setForm(previous => ({ ...previous, [field]: value })); resetGenerated();
+    setForm(previous => ({ ...previous, [field]: value, grade: nextGrade })); resetGenerated();
   }
   function updateSelected(ids) {
     setSelectedLessons(ids);
@@ -112,7 +116,7 @@ export default function ExamBuilder({ api, apiBase, onError }) {
     <form onSubmit={generate}>
       <div className="panel form-grid exam-setup">
         <label className="field">{t('exam.semester')}<select value={form.semester} onChange={event => updateForm('semester', event.target.value)}>{['Giữa học kỳ I', 'Cuối học kỳ I', 'Giữa học kỳ II', 'Cuối học kỳ II'].map((value, index) => <option key={value} value={value}>{t(`exam.semesters.${index}`)}</option>)}</select></label>
-        <label className="field">{t('exam.grade')}<select value={form.grade} onChange={event => updateForm('grade', event.target.value)}>{['1', '2', '3', '4', '5'].map(g => <option key={g} value={g}>{t(`exam.grades.${g}`)}</option>)}</select></label>
+        <label className="field">{t('exam.grade')}<select value={form.grade} onChange={event => updateForm('grade', event.target.value)}>{(form.subject === 'Tiếng Anh' ? ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'] : ['1', '2', '3', '4', '5']).map(g => <option key={g} value={g}>{t(`exam.grades.${g}`)}</option>)}</select></label>
         <label className="field">{t('exam.subject')}<select value={form.subject} onChange={event => updateForm('subject', event.target.value)}><option value="Toán học">{t('exam.math')}</option><option value="Tiếng Việt">{t('exam.vietnamese')}</option><option value="Tiếng Anh">{t('exam.english')}</option></select></label>
         <label className="field">{t('exam.academicYear')}<input required value={form.academic_year} onChange={event => updateForm('academic_year', event.target.value)} placeholder="2026–2027" /></label>
         <p className="muted-copy wide exam-scope">{t(isVietnamese ? 'exam.scopeVietnamese' : 'exam.scope')}</p>

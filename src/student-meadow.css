@@ -215,31 +215,421 @@
   .student-meadow-shell .right-side { grid-column: 1; }
   .student-meadow-shell .tilt-option-side .tilt-option { min-height: 250px; }
 }
-@media (max-width: 720px) {
-  .student-meadow-shell .head-tilt-page { margin: -20px -14px; padding: 18px 14px 30px; }
-  .student-meadow-shell .arena-status-group { gap: 7px; }
-  .student-meadow-shell .combo-pill, .student-meadow-shell .question-pill, .student-meadow-shell .timer-pill { padding: 8px 10px; font-size: 11px; }
-  .student-meadow-shell .tilt-question-banner { padding: 16px 14px; }
-  .student-meadow-shell .tilt-question-banner p { font-size: 24px; }
-  .student-meadow-shell .tilt-question-banner small { font-size: 11px; }
-  .student-meadow-shell .tilt-arena-grid { display: flex; flex-direction: column; }
-  .student-meadow-shell .tilt-stage { order: 1; min-height: 510px; }
-  .student-meadow-shell .left-side { order: 2; min-height: 210px; }
-  .student-meadow-shell .right-side { order: 3; min-height: 210px; }
-  .student-meadow-shell .tilt-option-side .tilt-option { min-height: 210px; }
-  .student-meadow-shell .tilt-option-side .tilt-option-heading { grid-template-columns: 42px 1fr; }
-  .student-meadow-shell .tilt-option-heading>b { width: 42px; height: 42px; }
-  .student-meadow-shell .tilt-option-heading span { grid-column: 2; justify-self: start; }
+
+@media (max-width: 1050px) {
+  .student-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 1050px) { .student-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Homework option cards & student list actions (desktop + mobile) */
+.student-meadow-shell .quiz-question .check {
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--meadow-ink);
+  font-size: 15px;
+  font-weight: 600;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.student-meadow-shell .quiz-question .check input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+  margin-top: 2px;
+}
+.student-meadow-shell .quiz-question .check:hover {
+  border-color: #4ba185;
+  background: #f0fbf7;
+}
+.student-meadow-shell .quiz-question .check:has(input:checked) {
+  border-color: #0d9488;
+  background: #dff5ec;
+  color: #064e3b;
+  box-shadow: 0 3px 0 rgba(13, 148, 136, .18);
+}
+.student-meadow-shell .student-question .live-question-number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.student-meadow-shell .student-question .student-timer {
+  float: none;
+}
+.student-meadow-shell .student-answer {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.student-meadow-shell .student-answer b {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+}
+
+@media (max-width: 900px) {
+  .student-meadow-shell .app-sidebar {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .student-meadow-shell .page-content {
+    padding: 16px 14px max(28px, env(safe-area-inset-bottom));
+  }
+  .student-meadow-shell .page-content .content-page {
+    padding-block: 10px 20px;
+  }
+  .student-meadow-shell .student-lobby-page,
+  .student-meadow-shell .head-tilt-page {
+    margin: 0;
+    padding: 8px 0 24px;
+    min-height: auto;
+  }
+}
+
+@media (max-width: 780px) {
+  .student-meadow-shell .student-room-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .student-meadow-shell .student-room-grid .lobby-players {
+    order: 1;
+    min-height: 0;
+  }
+  .student-meadow-shell .student-room-grid .qr-panel {
+    order: 2;
+    padding: 16px;
+    gap: 8px;
+  }
+  .student-meadow-shell .student-room-grid .qr-panel svg {
+    width: 132px;
+    height: 132px;
+  }
+  .student-meadow-shell .student-room-code {
+    font-size: 30px;
+    letter-spacing: 4px;
+  }
+}
+
 @media (max-width: 720px) {
-  .student-welcome { grid-template-columns: 1fr; padding: 26px 22px; }
-  .student-welcome-art { min-height: 130px; }
-  .student-welcome h1 { font-size: 34px; }
-  .student-home-section-heading { display: block; }
-  .student-streak { margin-top: 12px; }
+  /* Header & mobile navigation bar */
+  .student-meadow-shell .app-header {
+    height: auto;
+    min-height: 58px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .student-meadow-shell .app-header-title {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .student-meadow-shell .mobile-menu-button {
+    width: 38px;
+    height: 38px;
+    margin-right: 8px;
+  }
+  .student-meadow-shell .route-title {
+    display: none;
+  }
+  .student-meadow-shell .header-actions {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+  .student-meadow-shell .header-actions .auth-button {
+    min-height: 36px;
+    padding: 7px 10px;
+    font-size: 12px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  /* Prevent iOS Safari zoom on input focus & improve mobile touch ergonomics */
+  .student-meadow-shell input:not([type='checkbox']):not([type='radio']),
+  .student-meadow-shell select,
+  .student-meadow-shell textarea {
+    font-size: 16px;
+  }
+  .student-meadow-shell .error {
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  /* Student Home (/student) */
+  .student-meadow-home { padding-top: 4px !important; }
+  .student-welcome {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    min-height: 0;
+    padding: 20px 16px;
+    border-radius: 22px;
+  }
+  .student-welcome h1 {
+    font-size: clamp(26px, 7.5vw, 34px);
+    line-height: 1.12;
+    margin: 6px 0 10px;
+  }
+  .student-welcome .muted-copy {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .student-welcome .landing-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 16px 0 0;
+  }
+  .student-welcome .landing-actions button {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+  }
+  .student-welcome-art {
+    min-height: 112px;
+  }
+  .meadow-mascot {
+    width: 104px;
+    height: 104px;
+    font-size: 52px;
+    border-width: 4px;
+  }
+  .meadow-sun {
+    top: 0;
+    right: 18%;
+    font-size: 30px;
+  }
+  .leaf-one { left: 14%; bottom: 14px; font-size: 18px; }
+  .leaf-two { right: 12%; bottom: 10px; font-size: 18px; }
+  .student-home-section-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 22px 0 12px;
+  }
+  .student-home-section-heading h2 { font-size: 20px; }
+  .student-streak { margin-top: 0; padding: 7px 12px; font-size: 11px; }
+  .student-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .student-quick-card {
+    min-height: 148px;
+    padding: 14px;
+    border-radius: 18px;
+    gap: 6px;
+  }
+  .quick-icon { width: 36px; height: 36px; border-radius: 11px; }
+  .student-quick-card strong { font-size: 14px; margin-top: 2px; line-height: 1.3; }
+  .student-quick-card small { min-height: 0; font-size: 11px; line-height: 1.4; }
+  .student-learning-note {
+    padding: 12px 14px;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .student-learning-note svg { flex: 0 0 auto; }
+
+  /* Student Realtime Room (/student/room) */
+  .student-meadow-shell .lobby-join-card {
+    margin: 12px auto;
+    padding: 20px 16px;
+  }
+  .student-meadow-shell .student-lobby-page .dashboard-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .student-meadow-shell .student-question {
+    margin-top: 14px;
+    padding: 16px 14px;
+  }
+  .student-meadow-shell .student-question h2 {
+    font-size: 19px;
+    line-height: 1.35;
+    margin: 8px 0 14px;
+  }
+  .student-meadow-shell .student-answer {
+    min-height: 54px;
+    padding: 11px 13px;
+    margin-top: 9px;
+    font-size: 15px;
+    gap: 10px;
+  }
+  .student-meadow-shell .student-result {
+    padding: 16px 14px;
+    margin-top: 14px;
+  }
+  .student-meadow-shell .student-result .summary-stats strong {
+    font-size: 20px;
+  }
+
+  /* Student Assignments & Classes (/student/assignments, /student/classes) */
+  .student-meadow-shell .quiz-taking {
+    padding: 16px 14px;
+    margin: 14px 0;
+  }
+  .student-meadow-shell .quiz-taking > .secondary-button {
+    min-height: 38px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .student-meadow-shell .quiz-taking h2 {
+    font-size: 20px;
+    margin: 12px 0 6px;
+  }
+  .student-meadow-shell .quiz-taking > button[type='submit'] {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 16px;
+    justify-content: center;
+  }
+  .student-meadow-shell .inline-form {
+    padding: 16px 14px;
+    margin: 14px 0;
+    gap: 10px;
+  }
+  .student-meadow-shell .inline-form > input:not([type='checkbox']):not([type='radio']) {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+  }
+  .student-meadow-shell .inline-form > button {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+  }
+  .student-meadow-shell .question-list article {
+    padding: 14px 15px;
+    gap: 8px;
+  }
+  .student-meadow-shell .question-list article > .text-button {
+    justify-self: start;
+    min-height: 38px;
+    margin: 2px 0 0;
+    padding: 8px 14px;
+    border: 1px solid var(--brand-border);
+    border-radius: 10px;
+    background: var(--ocean-soft);
+    color: var(--ocean-dark);
+    font-size: 13px;
+  }
+  .student-meadow-shell .question-list article > .text-button.danger {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+  }
+
+  /* Head-Tilt Arena (/student/head-tilt): side-by-side A/B above compact camera */
+  .student-meadow-shell .arena-top { margin-bottom: 12px; }
+  .student-meadow-shell .arena-brand h1 { font-size: 19px; }
+  .student-meadow-shell .arena-brand-icon { width: 40px; height: 40px; font-size: 20px; border-radius: 12px; }
+  .student-meadow-shell .arena-status-group { gap: 6px; margin-top: 10px; }
+  .student-meadow-shell .combo-pill,
+  .student-meadow-shell .question-pill,
+  .student-meadow-shell .timer-pill,
+  .student-meadow-shell .camera-pill { padding: 6px 10px; font-size: 11px; border-radius: 10px; margin-top: 0; }
+  .student-meadow-shell .tilt-question-banner {
+    padding: 14px 12px;
+    margin-bottom: 12px;
+    border-radius: 18px;
+  }
+  .student-meadow-shell .tilt-question-banner > span { padding: 6px 12px; font-size: 10px; }
+  .student-meadow-shell .tilt-question-banner p { font-size: clamp(19px, 5.5vw, 24px); margin: 10px auto 6px; }
+  .student-meadow-shell .tilt-question-banner small { font-size: 11px; display: block; line-height: 1.4; }
+  .student-meadow-shell .tilt-arena-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .student-meadow-shell .left-side { order: 1; grid-column: 1; grid-row: auto; min-height: 0; }
+  .student-meadow-shell .right-side { order: 2; grid-column: 2; grid-row: auto; min-height: 0; }
+  .student-meadow-shell .tilt-stage {
+    order: 3;
+    grid-column: 1 / -1;
+    grid-row: auto;
+    min-height: 0;
+    padding: 14px 12px;
+    border-width: 4px;
+    border-radius: 20px;
+  }
+  .student-meadow-shell .tilt-option-side .tilt-option {
+    min-height: 124px;
+    padding: 12px 10px;
+    border-radius: 18px;
+    gap: 6px;
+  }
+  .student-meadow-shell .tilt-option-side .tilt-option-heading {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .student-meadow-shell .tilt-option-heading > b {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+  .student-meadow-shell .tilt-option-heading small { font-size: 10px; }
+  .student-meadow-shell .tilt-option-heading span {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  .student-meadow-shell .tilt-option-side .tilt-option strong {
+    margin-top: 8px;
+    font-size: clamp(20px, 6vw, 28px);
+    overflow-wrap: anywhere;
+  }
+  .student-meadow-shell .tilt-option-side .tilt-option em {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  .student-meadow-shell .tilt-stage-meta {
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 10px;
+  }
+  .student-meadow-shell .tilt-stage-meta b {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+  .student-meadow-shell .tilt-stage .camera-frame {
+    width: min(100%, 260px);
+    aspect-ratio: 4 / 3;
+    margin: 12px auto 10px;
+  }
+  .student-meadow-shell .tilt-wait {
+    padding: 28px 12px;
+  }
+  .student-meadow-shell .tilt-wait h2 { font-size: 22px; }
+  .student-meadow-shell .tilt-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+  .student-meadow-shell .tilt-shortcuts > span {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+  .student-meadow-shell .tilt-shortcuts button {
+    min-height: 40px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
   .student-quick-grid { grid-template-columns: 1fr; }
+  .student-quick-card { min-height: 0; }
+  .student-meadow-shell .header-actions .sign-out-button { padding-inline: 8px; }
 }
 
 html[data-theme='dark'] .student-meadow-shell {
@@ -280,3 +670,6 @@ html[data-theme='dark'] .student-meadow-shell .student-quick-card small,
 html[data-theme='dark'] .student-meadow-shell .student-learning-note span { color: #b2dfd3; }
 html[data-theme='dark'] .student-meadow-shell .student-quick-card b { color: #6ee7b7; }
 html[data-theme='dark'] .student-meadow-shell .student-learning-note { background: rgba(22, 54, 48, .75); border-color: #2f6c60; }
+html[data-theme='dark'] .student-meadow-shell .quiz-question .check { background: #163630; border-color: #2f6c60; color: #ecfdf5; }
+html[data-theme='dark'] .student-meadow-shell .quiz-question .check:hover { background: #1d463e; border-color: #4ba185; }
+html[data-theme='dark'] .student-meadow-shell .quiz-question .check:has(input:checked) { background: #1f5348; border-color: #34d399; color: #d1fae5; }

@@ -645,24 +645,26 @@ input[type='radio'],
 }
 
 @media (max-width: 620px) {
-  .teacher-kinetic-shell .app-header,
-  .student-meadow-shell .app-header { height: 62px; }
+  .teacher-kinetic-shell .app-header { height: 62px; }
+  .student-meadow-shell .app-header { height: auto; min-height: 58px; padding: 8px 12px; }
 
   .teacher-kinetic-shell .content-page h1 { font-size: 28px; }
   .teacher-kinetic-shell .dashboard-heading { align-items: flex-start; }
   .teacher-kinetic-shell .dashboard-heading > .secondary-button { width: 100%; }
 
   .student-meadow-shell .student-welcome {
-    padding: 24px 19px;
+    padding: 20px 16px;
     border-radius: 22px;
   }
 
-  .student-meadow-shell .student-welcome h1 { font-size: 32px; }
-  .student-meadow-shell .landing-hero { padding: 25px 18px; border-radius: 23px; }
-  .student-meadow-shell .landing-hero-art { min-height: 230px; }
-  .student-meadow-shell .landing-feature-card { padding: 24px 20px; }
+  .student-meadow-shell .student-welcome h1 { font-size: clamp(26px, 7.5vw, 32px); }
+  .student-meadow-shell .landing-hero { padding: 22px 16px; border-radius: 22px; }
+  .student-meadow-shell .landing-hero-art { min-height: 220px; }
+  .student-meadow-shell .landing-feature-card { padding: 20px 18px; }
 
-  .auth-card { padding: 26px 20px; border-radius: 22px; }
+  .auth-overlay { padding: 12px; }
+  .auth-card { padding: 22px 16px; border-radius: 22px; max-height: calc(100dvh - 24px); }
+  .auth-card h2 { font-size: 24px; margin-bottom: 16px; }
 }
 
 /* Dark variants preserve accessibility and visual identity across all modules. */

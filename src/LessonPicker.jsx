@@ -65,7 +65,7 @@ export default function LessonPicker({ lessons = [], selected = [], onChange, la
       </div>
       <div className="lesson-picker-items">
         {groupedLessons.map(group => <div key={group.key} className="lesson-group">
-          {group.volume && <div className="lesson-group-heading"><strong>{t('lessonPicker.volume', { number: group.volume })} · {group.topicTitle}</strong><small>{t('lessonPicker.week', { number: group.week })}</small></div>}
+          {group.volume && <div className="lesson-group-heading"><strong>{t('lessonPicker.volume', { number: group.volume })}{group.topicTitle ? ` · ${group.topicTitle}` : ''}</strong>{group.week ? <small>{t('lessonPicker.week', { number: group.week })}</small> : null}</div>}
           {group.lessons.map(lesson => <label key={lesson.id} className="check inline-check lesson-entry">
             <input type="checkbox" checked={selected.includes(lesson.id)} onChange={() => toggleLesson(lesson.id)} />
             <span>{lesson.title}{lesson.isReview && <small className="lesson-review">{t('lessonPicker.review')}</small>}</span>

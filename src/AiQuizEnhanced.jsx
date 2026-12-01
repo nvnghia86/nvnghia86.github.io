@@ -334,14 +334,22 @@ export default function AiQuizEnhanced({ onError, teacher: initialTeacher }) {
             <label className="field">
               Khối lớp
               <select value={form.grade} onChange={event => setForm({ ...form, grade: event.target.value })}>
+                {form.subject === 'Tiếng Anh' && <option value="0">Mầm non (3–6 tuổi)</option>}
                 {Array.from({ length: 12 }, (_, index) => (
-                  <option key={index}>{index + 1}</option>
+                  <option key={index} value={String(index + 1)}>Lớp {index + 1}</option>
                 ))}
               </select>
             </label>
             <label className="field">
               Môn học
-              <select value={form.subject} onChange={event => setForm({ ...form, subject: event.target.value })}>
+              <select
+                value={form.subject}
+                onChange={event => {
+                  const nextSubject = event.target.value;
+                  const nextGrade = nextSubject !== 'Tiếng Anh' && form.grade === '0' ? '4' : form.grade;
+                  setForm({ ...form, subject: nextSubject, grade: nextGrade });
+                }}
+              >
                 <option>Toán học</option>
                 <option>Tiếng Việt</option>
                 <option>Tiếng Anh</option>
@@ -390,7 +398,9 @@ export default function AiQuizEnhanced({ onError, teacher: initialTeacher }) {
             <div className="wide ai-comparison-hint">
               {form.questionType === 'comparison'
                 ? 'AI sẽ tạo bài Toán so sánh và 3 lựa chọn tương ứng với dấu <, =, >.'
-                : 'Chọn hình thức để AI tạo đúng cấu trúc câu hỏi.'}
+                : form.subject === 'Tiếng Anh'
+                  ? 'Tiếng Anh đã chuẩn hóa học liệu Global Success & Pearson / Ocean Edu (My Little Island, My Disney Stars & Friends, English Code 1–6, Focus 1–5) từ Mầm non đến Lớp 12.'
+                  : 'Chọn hình thức để AI tạo đúng cấu trúc câu hỏi.'}
             </div>
             <button className="primary-button" type="submit" disabled={starting}>
               {starting ? t('ai.generating') : `✨ ${t('ai.generate')}`}

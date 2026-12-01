@@ -5,6 +5,11 @@
   color: #d4e2f0;
 }
 
+.pose-arena-page:not(.is-fullscreen) {
+  padding: clamp(14px, 2.4vw, 28px);
+  border-radius: 26px;
+}
+
 .pose-hero {
   display: flex;
   justify-content: space-between;
@@ -1486,55 +1491,224 @@ html[data-theme='light'] .pose-arena-page .pose-test-heading h1 {
 }
 
 @media (max-width: 620px) {
-  .pose-play-layout {
+  .pose-arena-page:not(.is-fullscreen) {
+    padding: 12px;
+    border-radius: 20px;
+  }
+
+  .pose-hero {
+    padding: 20px 16px;
+    gap: 16px;
+    border-radius: 20px;
+  }
+
+  .pose-hero h1 {
+    font-size: clamp(26px, 7.5vw, 34px);
+    margin: 6px 0;
+  }
+
+  .pose-hero p {
+    font-size: 14px;
+  }
+
+  .pose-hero-gestures {
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .pose-hero-gesture {
+    padding: 10px 8px;
+    border-radius: 12px;
+  }
+
+  .pose-hero-gesture .pose-gesture-illustration {
+    width: 46px;
+    height: 58px;
+  }
+
+  .pose-join {
+    margin-top: 14px;
+    padding: 18px 16px;
+    gap: 16px;
+    border-radius: 20px;
+  }
+
+  .pose-join input {
+    font-size: 16px;
+    min-height: 46px;
+  }
+
+  .pose-topbar {
+    padding: 12px 14px;
     gap: 10px;
-    grid-template-rows: auto minmax(330px, auto) auto;
+    margin-bottom: 12px;
+    border-radius: 16px;
+  }
+
+  .pose-brand-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+  }
+
+  .pose-brand h1 {
+    font-size: 18px;
+    margin: 2px 0;
+  }
+
+  .pose-brand p {
+    font-size: 11px;
+  }
+
+  .pose-status {
+    gap: 6px;
+  }
+
+  .pose-pill {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .pose-question-banner {
+    min-height: 0;
+    padding: 14px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+  }
+
+  .pose-question-banner p {
+    font-size: clamp(18px, 5.2vw, 23px);
+    margin: 10px auto 4px;
+  }
+
+  .pose-play-layout {
+    gap: 8px;
+    grid-template-rows: auto auto auto;
+  }
+
+  .pose-stage {
+    padding: 12px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+
+  .pose-stage-meta {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pose-stage-meta b {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  .pose-camera-frame {
+    min-height: 230px;
+    aspect-ratio: 4 / 3;
+    border-radius: 14px;
+  }
+
+  .pose-wait {
+    padding: 36px 14px;
+  }
+
+  .pose-wait h2 {
+    font-size: 22px;
   }
 
   .pose-option {
-    grid-template-columns: 1fr;
+    grid-template-columns: 54px minmax(0, 1fr);
     gap: 8px;
-    min-height: 230px;
+    min-height: 104px;
+    padding: 10px;
+    border-radius: 16px;
   }
 
   .pose-option-gesture {
-    min-height: 116px;
+    min-height: 80px;
+    border-radius: 12px;
+  }
+
+  .pose-option-gesture b {
+    top: 4px;
+    left: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    font-size: 13px;
+  }
+
+  .pose-option-gesture .pose-gesture-illustration {
+    width: 44px;
+    height: 64px;
   }
 
   .pose-option-copy {
-    gap: 7px;
+    gap: 5px;
   }
 
   .pose-option-copy strong {
-    font-size: 17px;
+    font-size: 14px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .pose-gesture-chip {
+    padding: 4px 7px;
     font-size: 10px;
     white-space: normal;
+    line-height: 1.25;
+  }
+
+  .pose-final-summary {
+    min-height: 0;
+    padding: 22px 16px;
+    border-radius: 20px;
+  }
+
+  .pose-final-result {
+    padding: 14px 20px;
+  }
+
+  .pose-final-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .pose-final-stats span {
+    min-width: 0;
+    padding: 10px 6px;
+    font-size: 11px;
+  }
+
+  .pose-final-stats b {
+    font-size: 19px;
   }
 
   .pose-arena-page.is-fullscreen {
-    grid-template-rows: minmax(100px, 19vh) minmax(0, 1fr);
+    grid-template-rows: minmax(84px, 18vh) minmax(0, 1fr);
     padding: 8px;
   }
 
   .pose-arena-page.is-fullscreen .pose-play-layout {
-    grid-template-rows: minmax(110px, 0.7fr) minmax(220px, 1.5fr) minmax(110px, 0.7fr);
+    grid-template-rows: minmax(90px, 0.72fr) minmax(190px, 1.45fr) minmax(90px, 0.72fr);
   }
 
   .pose-arena-page.is-fullscreen .pose-option {
-    grid-template-columns: 70px minmax(0, 1fr);
+    grid-template-columns: 52px minmax(0, 1fr);
     min-height: 0;
+    padding: 8px;
   }
 
   .pose-arena-page.is-fullscreen .pose-option-gesture {
-    height: 92px;
+    height: 76px;
     min-height: 0;
   }
 
   .pose-arena-page.is-fullscreen .pose-option-copy strong {
-    font-size: 15px;
+    font-size: 13px;
   }
 }
 

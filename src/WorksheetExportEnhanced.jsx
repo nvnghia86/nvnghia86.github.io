@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import LessonPicker from './LessonPicker';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-const grades = Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`);
+const grades = ['Mầm non', ...Array.from({ length: 12 }, (_, index) => `Lớp ${index + 1}`)];
 const levels = ['Dễ', 'Vừa', 'Khó', 'Nâng cao'];
 
 async function request(path, options = {}) {
