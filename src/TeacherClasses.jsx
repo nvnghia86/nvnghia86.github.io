@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Gamepad2, GraduationCap, Plus, Printer, Radio, RefreshCw, Rocket, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BarChart3, BookMarked, BookOpen, Check, Copy, Gamepad2, GraduationCap, MessageSquare, Plus, Printer, Radio, RefreshCw, Rocket, Trophy, Users } from 'lucide-react';
 import ClassStudentPicker from './ClassStudentPicker';
 import ClassMarkerCards from './ClassMarkerCards';
 import ClassStudentCaller from './ClassStudentCaller';
+import ClassTeachingPanel from './ClassTeachingPanel';
+import ClassFeedPanel from './ClassFeedPanel';
+import ClassGamificationAndParentsPanel from './ClassGamificationAndParentsPanel';
+import StudentSessionStats from './StudentSessionStats';
 import TableAction from './TableAction';
 import './class-workspace-i18n';
 import './class-workspace.css';
@@ -28,7 +32,7 @@ export default function TeacherClasses({ api }) {
   const filtered = items.filter(item => normalize(`${item.name} ${item.grade || ''} ${item.schoolName || ''}`).includes(normalize(query)));
   return <section className="content-page my-classes-page">
     <div className="dashboard-heading"><div><p className="eyebrow">{t('eyebrow')}</p><h1>{t('title')}</h1><p className="muted-copy">{t('description')}</p></div><button type="button" className="secondary-button" disabled={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={18} />{t('refresh')}</button></div>
-    <div className="panel class-directory-toolbar"><label className="field">{t('search')}<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><Link className="text-button" to="/teacher/classes">{t('manageClasses')}<ArrowRight size={16} /></Link></div>
+    <div className="panel class-directory-toolbar"><label className="field">{t('search')}<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}><Link className="secondary-button" to="/teacher/syllabi"><BookMarked size={16} />{t('manageSyllabi')}</Link><Link className="secondary-button" to="/teacher/session-stats"><BarChart3 size={16} />{t('allSessionStats')}</Link><Link className="text-button" to="/teacher/classes">{t('manageClasses')}<ArrowRight size={16} /></Link></div></div>
     {loading ? <div className="panel" role="status">{t('loading')}</div> : error ? <div className="panel" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => setRevision(value => value + 1)}>{t('retry')}</button></div> : <div className="my-class-grid">{filtered.map(item => <article className="my-class-card" key={item.id}>
       <div className="my-class-card-top"><span className="class-avatar"><GraduationCap size={26} /></span><span className={`status-pill ${item.isActive === false ? 'closed' : 'accepted'}`}>{t(item.isActive === false ? 'inactive' : 'active')}</span></div>
       <h2>{item.name}</h2><p className="muted-copy">{[item.grade && t('grade', { grade: String(item.grade).replace(/^Lớp\s+/i, '') }), item.schoolName].filter(Boolean).join(' · ') || '—'}</p>
@@ -102,8 +106,12 @@ function ClassWorkspace({ classId, api, teacher, onError }) {
     {classItem.inviteCode && <div className="class-invite"><span>{t('invite')}</span><strong>{classItem.inviteCode}</strong><button type="button" className="text-button" onClick={async () => { try { await navigator.clipboard.writeText(classItem.inviteCode); setCopied(true); } catch { onError(t('copyFailed')); } }}>{copied ? <Check size={16} /> : <Copy size={16} />}{t(copied ? 'copied' : 'copy')}</button></div>}
     {disabled && <p role="status" className="panel">{t('inactiveHint')}</p>}
     {cards && <ClassMarkerCards classItem={classItem} request={api} onError={onError} onClose={() => setCards(false)} revision={revision} />}
-    <div className="class-tabs" role="tablist" aria-label={classItem.name}>{[['roster', Users], ['homework', BookOpen], ['games', Gamepad2]].map(([name, Icon]) => <button key={name} type="button" role="tab" id={`class-tab-${name}`} aria-selected={tab === name} aria-controls={`class-panel-${name}`} tabIndex={tab === name ? 0 : -1} onKeyDown={event => { const tabs = ['roster', 'homework', 'games']; if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (tabs.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : 2)) % 3; setTab(tabs[next]); document.getElementById(`class-tab-${tabs[next]}`)?.focus(); } }} onClick={() => setTab(name)}><Icon size={18} />{t(name)}</button>)}</div>
+    <div className="class-tabs" role="tablist" aria-label={classItem.name}>{[['teaching', BookMarked], ['feed', MessageSquare], ['rewards', Trophy], ['roster', Users], ['sessionStats', BarChart3], ['homework', BookOpen], ['games', Gamepad2]].map(([name, Icon]) => <button key={name} type="button" role="tab" id={`class-tab-${name}`} aria-selected={tab === name} aria-controls={`class-panel-${name}`} tabIndex={tab === name ? 0 : -1} onKeyDown={event => { const tabs = ['teaching', 'feed', 'rewards', 'roster', 'sessionStats', 'homework', 'games']; if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (tabs.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length; setTab(tabs[next]); document.getElementById(`class-tab-${tabs[next]}`)?.focus(); } }} onClick={() => setTab(name)}><Icon size={18} />{t(name)}</button>)}</div>
     <div role="tabpanel" id={`class-panel-${tab}`} aria-labelledby={`class-tab-${tab}`}>
+      {tab === 'teaching' && <ClassTeachingPanel classId={classId} classItem={classItem} api={api} disabled={disabled} onChanged={reload} onError={onError} />}
+      {tab === 'feed' && <ClassFeedPanel classId={classId} className={classItem.name} role="teacher" api={api} disabled={disabled} onError={onError} />}
+      {tab === 'rewards' && <ClassGamificationAndParentsPanel classId={classId} className={classItem.name} students={students} api={api} disabled={disabled} onError={onError} />}
+      {tab === 'sessionStats' && <StudentSessionStats api={api} fixedClassId={classId} onError={onError} embedded />}
       {tab === 'roster' && <div className="panel class-roster-panel"><div className="panel-heading"><h2>{t('roster')}</h2><button type="button" className="primary-button" onClick={() => setPicker(value => !value)}><Plus size={18} />{t(picker ? 'close' : 'add')}</button></div>
         {picker && <ClassStudentPicker classId={classId} request={api} onError={onError} onAdded={reload} />}
         <div className="class-roster-filters"><label className="field">{t('rosterSearch')}<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><label className="field">{t('status')}<select value={status} onChange={event => setStatus(event.target.value)}><option value="">{t('all')}</option>{['accepted', 'pending', 'rejected'].map(value => <option key={value} value={value}>{t(value)}</option>)}</select></label></div>

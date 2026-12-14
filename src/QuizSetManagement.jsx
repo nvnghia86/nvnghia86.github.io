@@ -38,6 +38,7 @@ const defaultAiPackForm = {
   subject: 'Tiếng Anh',
   grade: '4',
   questionType: 'multiple-choice',
+  templateId: '',
   difficulty: 'Vừa',
   count: 10,
   timeLimitSeconds: 30,
@@ -60,6 +61,7 @@ export default function QuizSetManagement({ onError }) {
   const [aiOpen, setAiOpen] = useState(false);
   const [aiForm, setAiForm] = useState(defaultAiPackForm);
   const [aiLessons, setAiLessons] = useState([]);
+  const [aiTemplates, setAiTemplates] = useState([]);
   const [aiSelectedLessons, setAiSelectedLessons] = useState([]);
   const [aiBusy, setAiBusy] = useState(false);
 
@@ -85,6 +87,11 @@ export default function QuizSetManagement({ onError }) {
         setAiSelectedLessons([]);
       })
       .catch(err => onError(err.message));
+    request(`/worksheet/templates?grade=${encodeURIComponent(aiForm.grade)}&subject=${encodeURIComponent(aiForm.subject)}`)
+      .then(data => {
+        setAiTemplates(data.items || []);
+      })
+      .catch(() => setAiTemplates([]));
   }, [aiOpen, aiForm.grade, aiForm.subject]);
 
   const filtered = useMemo(
@@ -269,7 +276,7 @@ export default function QuizSetManagement({ onError }) {
                     const nextSubject = e.target.value;
                     const nextGrade =
                       nextSubject !== 'Tiếng Anh' && !['1', '2', '3', '4', '5'].includes(aiForm.grade) ? '4' : aiForm.grade;
-                    setAiForm({ ...aiForm, subject: nextSubject, grade: nextGrade });
+                    setAiForm({ ...aiForm, subject: nextSubject, grade: nextGrade, templateId: '' });
                   }}
                 >
                   <option>Tiếng Anh</option>
@@ -279,7 +286,7 @@ export default function QuizSetManagement({ onError }) {
               </label>
               <label className="field">
                 Khối lớp
-                <select value={aiForm.grade} onChange={e => setAiForm({ ...aiForm, grade: e.target.value })}>
+                <select value={aiForm.grade} onChange={e => setAiForm({ ...aiForm, grade: e.target.value, templateId: '' })}>
                   {aiForm.subject === 'Tiếng Anh' && <option value="0">Mầm non (3–6 tuổi)</option>}
                   {(aiForm.subject === 'Tiếng Anh'
                     ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']
@@ -293,9 +300,22 @@ export default function QuizSetManagement({ onError }) {
               </label>
               <label className="field">
                 Hình thức câu hỏi
-                <select value={aiForm.questionType} onChange={e => setAiForm({ ...aiForm, questionType: e.target.value })}>
+                <select value={aiForm.questionType} onChange={e => setAiForm({ ...aiForm, questionType: e.target.value, templateId: '' })}>
                   <option value="multiple-choice">Trắc nghiệm · 4 đáp án</option>
                   <option value="essay">Tự luận / Điền từ / Viết câu</option>
+                </select>
+              </label>
+              <label className="field wide">
+                Dạng bài tập chuyên sâu
+                <select value={aiForm.templateId} onChange={e => setAiForm({ ...aiForm, templateId: e.target.value })}>
+                  <option value="">🎲 Phối hợp đa dạng tất cả các dạng bài chuẩn của khối lớp</option>
+                  {aiTemplates
+                    .filter(tpl => tpl.questionType === aiForm.questionType && tpl.templateJson?.archetype !== 'mixed')
+                    .map(tpl => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.title}
+                      </option>
+                    ))}
                 </select>
               </label>
               <label className="field">

@@ -1,4 +1,6 @@
 import TableAction from './TableAction';
+import AssignmentDiscussionBox from './AssignmentDiscussionBox';
+import { TeacherMultimodalGraderPanel } from './MultimodalHomeworkTools';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -1012,12 +1014,19 @@ export default function HomeworkManagement({ onError }) {
                               </button>
                             )
                           )}
+                          <button
+                            type="button"
+                            className="secondary-button hw-small-btn"
+                            onClick={() => setInspectStudent(inspectStudent === row.studentId ? null : row.studentId)}
+                          >
+                            💬 {inspectStudent === row.studentId ? 'Ẩn trao đổi' : 'Nhận xét 1-1'}
+                          </button>
                         </div>
                       </div>
 
-                      {inspectStudent === row.studentId && row.answerDetails?.length > 0 && (
+                      {inspectStudent === row.studentId && (
                         <div className="hw-attempt-detail">
-                          {row.answerDetails.map(detail => {
+                          {(row.answerDetails || []).map(detail => {
                             const opts = Array.isArray(detail.options) ? detail.options : [];
                             const chosenLabel = detail.submittedText
                               ? detail.submittedText
@@ -1033,9 +1042,25 @@ export default function HomeworkManagement({ onError }) {
                                 <small>
                                   Học sinh chọn: <strong>{chosenLabel}</strong> · {detail.isCorrect ? '✓ Chính xác' : `✗ Sai (Đáp án đúng: ${correctLabel})`}
                                 </small>
+                                <TeacherMultimodalGraderPanel
+                                  assignmentId={tracking.assignment?.id}
+                                  attemptId={row.latestAttemptId}
+                                  detail={detail}
+                                  apiClient={request}
+                                  onGraded={() => openTracking(tracking.assignment)}
+                                  onError={onError}
+                                />
                               </div>
                             );
                           })}
+                          <AssignmentDiscussionBox
+                            assignmentId={tracking.assignment?.id}
+                            studentId={row.studentId}
+                            studentName={row.nickname}
+                            role="teacher"
+                            apiClient={request}
+                            onError={onError}
+                          />
                         </div>
                       )}
                     </div>

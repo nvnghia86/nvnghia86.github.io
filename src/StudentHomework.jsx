@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QuestionMedia from './QuestionMedia';
+import AssignmentDiscussionBox from './AssignmentDiscussionBox';
+import {
+  AnnotatedNotebookImage,
+  QuestionAudioAndTtsBar,
+  StudentHandwritingUploader,
+  StudentSpeakingRecorder,
+} from './MultimodalHomeworkTools';
 import './student-homework.css';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
@@ -73,14 +80,38 @@ function deadlineBadge(item) {
 }
 
 function isShortQuestion(q) {
-  return q?.answerFormat === 'short-answer' || q?.type === 'essay' || !Array.isArray(q?.options) || q.options.length === 0;
+  return (
+    q?.submissionMode === 'speaking' ||
+    q?.submissionMode === 'handwriting' ||
+    q?.submissionMode === 'long-writing' ||
+    q?.answerFormat === 'short-answer' ||
+    q?.type === 'essay' ||
+    !Array.isArray(q?.options) ||
+    q.options.length === 0
+  );
 }
 
 function isQuestionAnswered(q, val) {
+  if (val && typeof val === 'object') {
+    return Boolean(String(val.transcript || val.text || '').trim() || val.imageData || val.audioData);
+  }
   return isShortQuestion(q) ? String(val ?? '').trim().length > 0 : val !== undefined && val !== null && val !== -1;
 }
 
-export default function StudentHomework({ onError, student, apiClient = hwRequest }) {
+function readAssignmentQueryParams() {
+  if (typeof window === 'undefined') return { assignmentId: '', fromSession: '' };
+  const hashQueryIdx = (window.location.hash || '').indexOf('?');
+  const rawSearch = hashQueryIdx >= 0
+    ? window.location.hash.slice(hashQueryIdx + 1)
+    : (window.location.search || '').replace(/^\?/, '');
+  const sp = new URLSearchParams(rawSearch);
+  return {
+    assignmentId: (sp.get('assignmentId') || '').trim(),
+    fromSession: (sp.get('fromSession') || '').trim(),
+  };
+}
+
+export default function StudentHomework({ onError, student, apiClient = hwRequest, initialAssignmentId = '', onBackToSession }) {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -98,8 +129,10 @@ export default function StudentHomework({ onError, student, apiClient = hwReques
 
   const startedAtRef = useRef(null);
   const autoSubmittedRef = useRef(false);
+  const autoOpenedIdRef = useRef('');
   const mainScrollRef = useRef(null);
   const questionRefs = useRef({});
+  const [returnSessionId, setReturnSessionId] = useState(() => readAssignmentQueryParams().fromSession);
 
   async function loadList() {
     if (!student) return;
@@ -117,6 +150,17 @@ export default function StudentHomework({ onError, student, apiClient = hwReques
   useEffect(() => {
     loadList();
   }, [student?.id]);
+
+  useEffect(() => {
+    if (!student?.id) return;
+    const { assignmentId: urlAssignmentId, fromSession } = readAssignmentQueryParams();
+    const targetId = initialAssignmentId || urlAssignmentId;
+    if (fromSession) setReturnSessionId(fromSession);
+    if (targetId && autoOpenedIdRef.current !== targetId) {
+      autoOpenedIdRef.current = targetId;
+      openAssignment(targetId, false);
+    }
+  }, [student?.id, initialAssignmentId]);
 
   // Lock background document scroll when full-screen homework workspace is open
   useEffect(() => {
@@ -170,6 +214,13 @@ export default function StudentHomework({ onError, student, apiClient = hwReques
     setRemainingSeconds(null);
     setElapsedSeconds(0);
     setMobilePaletteOpen(false);
+    if (typeof onBackToSession === 'function') {
+      onBackToSession();
+      return;
+    }
+    if (returnSessionId && typeof window !== 'undefined') {
+      window.location.hash = `#/student/classes?sessionId=${encodeURIComponent(returnSessionId)}`;
+    }
   }
 
   function jumpToQuestion(index, qId) {
@@ -330,7 +381,7 @@ export default function StudentHomework({ onError, student, apiClient = hwReques
         <header className="shw-workspace-topbar">
           <div className="shw-topbar-left">
             <button type="button" className="secondary-button shw-back-btn" onClick={closeWorkspace}>
-              ← Danh sách bài tập
+              {onBackToSession || returnSessionId ? '← Quay lại buổi học' : '← Danh sách bài tập'}
             </button>
             <div className="shw-topbar-title">
               <div className="shw-topbar-eyebrow">
@@ -386,6 +437,13 @@ export default function StudentHomework({ onError, student, apiClient = hwReques
                   📌 <b>Lời dặn của giáo viên:</b> {active.assignment.description}
                 </div>
               )}
+
+              <AssignmentDiscussionBox
+                assignmentId={active.assignment.id}
+                role="student"
+                apiClient={apiClient}
+                onError={onError}
+              />
 
               {isResult ? (
                 <>
@@ -443,17 +501,53 @@ export default function StudentHomework({ onError, student, apiClient = hwReques
                           </div>
 
                           <div className="shw-q-prompt">{decodeEntities(detail.question)}</div>
+                          <QuestionAudioAndTtsBar question={detail} />
                           <QuestionMedia question={detail} />
 
                           {shortQ ? (
                             <div className="shw-short-review">
                               <div className={`shw-short-box ${isCorrect ? 'ok' : 'bad'}`}>
                                 <small>Bài làm của em:</small>
-                                <strong>{detail.submittedText ? decodeEntities(detail.submittedText) : 'Chưa trả lời'}</strong>
+                                <strong>
+                                  {detail.submittedText
+                                    ? decodeEntities(detail.submittedText)
+                                    : detail.imageData
+                                    ? 'Đã nộp ảnh chụp bài làm'
+                                    : detail.audioData
+                                    ? 'Đã nộp bản ghi âm giọng đọc'
+                                    : 'Chưa trả lời'}
+                                </strong>
+                                {detail.pronunciationScore !== null && detail.pronunciationScore !== undefined && (
+                                  <div style={{ marginTop: 4, fontSize: '0.84rem' }}>
+                                    🎙 Độ khớp phát âm: <b>{detail.pronunciationScore}%</b>
+                                  </div>
+                                )}
                               </div>
+                              {detail.audioData && (
+                                <audio controls src={detail.audioData} style={{ height: 34, maxWidth: 320, marginTop: 6 }} />
+                              )}
+                              {detail.imageData && (
+                                <div style={{ marginTop: 8 }}>
+                                  <AnnotatedNotebookImage
+                                    imageData={detail.imageData}
+                                    strokes={detail.annotationData || []}
+                                    editable={false}
+                                  />
+                                </div>
+                              )}
+                              {detail.teacherComment && (
+                                <div className="shw-explanation" style={{ background: '#eff6ff', borderColor: '#bfdbfe' }}>
+                                  ✍️ <b>Nhận xét của Giáo viên trên câu này:</b> {detail.teacherComment}
+                                </div>
+                              )}
+                              {detail.aiEvaluation && (
+                                <div className="shw-explanation" style={{ background: '#f5f3ff', borderColor: '#ddd6fe' }}>
+                                  🤖 <b>Đánh giá Rubric ({detail.aiEvaluation.overallScore10}/10):</b> {detail.aiEvaluation.summary}
+                                </div>
+                              )}
                               {!isCorrect && detail.expectedText && (
                                 <div className="shw-short-box expected">
-                                  <small>Đáp án đúng:</small>
+                                  <small>Đáp án đúng / Mẫu:</small>
                                   <strong>{decodeEntities(detail.expectedText)}</strong>
                                 </div>
                               )}
@@ -518,9 +612,30 @@ export default function StudentHomework({ onError, student, apiClient = hwReques
                         </div>
 
                         <div className="shw-q-prompt">{decodeEntities(q.question)}</div>
+                        <QuestionAudioAndTtsBar question={q} />
                         <QuestionMedia question={q} />
 
-                        {isShortQuestion(q) ? (
+                        {q.submissionMode === 'speaking' ? (
+                          <StudentSpeakingRecorder
+                            question={q}
+                            value={answers[q.id]}
+                            onChange={nextVal => {
+                              setCurrentQuestionIdx(index);
+                              setAnswers(prev => ({ ...prev, [q.id]: nextVal }));
+                            }}
+                            apiClient={apiClient}
+                            onError={onError}
+                          />
+                        ) : q.submissionMode === 'handwriting' || q.submissionMode === 'long-writing' ? (
+                          <StudentHandwritingUploader
+                            value={answers[q.id]}
+                            onChange={nextVal => {
+                              setCurrentQuestionIdx(index);
+                              setAnswers(prev => ({ ...prev, [q.id]: nextVal }));
+                            }}
+                            onError={onError}
+                          />
+                        ) : isShortQuestion(q) ? (
                           <label className="field shw-short-input">
                             Nhập đáp án của em:
                             <input

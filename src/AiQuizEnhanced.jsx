@@ -74,9 +74,11 @@ export default function AiQuizEnhanced({ onError, teacher: initialTeacher }) {
     count: 10,
     difficulty: 'Dễ',
     questionType: 'multiple-choice',
+    templateId: '',
     autoSaveInactive: false,
   });
   const [lessons, setLessons] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [selectedLessons, setSelectedLessons] = useState([]);
   const [run, setRun] = useState(null);
   const [approved, setApproved] = useState([]);
@@ -106,6 +108,11 @@ export default function AiQuizEnhanced({ onError, teacher: initialTeacher }) {
         setSelectedLessons([]);
       })
       .catch(error => onError(error.message));
+    request(`/worksheet/templates?grade=${encodeURIComponent(form.grade)}&subject=${encodeURIComponent(form.subject)}`)
+      .then(data => {
+        setTemplates(data.items || []);
+      })
+      .catch(() => setTemplates([]));
   }, [form.grade, form.subject]);
 
   useEffect(() => {
@@ -333,7 +340,7 @@ export default function AiQuizEnhanced({ onError, teacher: initialTeacher }) {
           <form className="panel form-grid" onSubmit={start}>
             <label className="field">
               Khối lớp
-              <select value={form.grade} onChange={event => setForm({ ...form, grade: event.target.value })}>
+              <select value={form.grade} onChange={event => setForm({ ...form, grade: event.target.value, templateId: '' })}>
                 {form.subject === 'Tiếng Anh' && <option value="0">Mầm non (3–6 tuổi)</option>}
                 {Array.from({ length: 12 }, (_, index) => (
                   <option key={index} value={String(index + 1)}>Lớp {index + 1}</option>
@@ -347,7 +354,7 @@ export default function AiQuizEnhanced({ onError, teacher: initialTeacher }) {
                 onChange={event => {
                   const nextSubject = event.target.value;
                   const nextGrade = nextSubject !== 'Tiếng Anh' && form.grade === '0' ? '4' : form.grade;
-                  setForm({ ...form, subject: nextSubject, grade: nextGrade });
+                  setForm({ ...form, subject: nextSubject, grade: nextGrade, templateId: '' });
                 }}
               >
                 <option>Toán học</option>
@@ -357,12 +364,27 @@ export default function AiQuizEnhanced({ onError, teacher: initialTeacher }) {
             </label>
             <label className="field">
               Hình thức
-              <select value={form.questionType} onChange={event => setForm({ ...form, questionType: event.target.value })}>
+              <select value={form.questionType} onChange={event => setForm({ ...form, questionType: event.target.value, templateId: '' })}>
                 <option value="multiple-choice">Trắc nghiệm · 4 đáp án</option>
                 <option value="comparison">{'So sánh · <, =, >'}</option>
                 <option value="essay">Tự luận</option>
               </select>
             </label>
+            {form.questionType !== 'comparison' && (
+              <label className="field">
+                Dạng bài tập chuyên sâu
+                <select value={form.templateId} onChange={event => setForm({ ...form, templateId: event.target.value })}>
+                  <option value="">🎲 Phối hợp đa dạng các dạng bài theo lớp</option>
+                  {templates
+                    .filter(tpl => tpl.questionType === form.questionType && tpl.templateJson?.archetype !== 'mixed')
+                    .map(tpl => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
             <label className="field">
               Độ khó
               <select value={form.difficulty} onChange={event => setForm({ ...form, difficulty: event.target.value })}>

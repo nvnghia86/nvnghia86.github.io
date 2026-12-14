@@ -16,6 +16,11 @@ const initialForm = {
   lessonTitle: '',
   geometry: null,
   imageUrl: '',
+  audioUrl: '',
+  ttsText: '',
+  ttsLang: 'en-US',
+  submissionMode: 'standard',
+  speakingTarget: '',
   isActive: true,
 };
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
@@ -57,6 +62,11 @@ function buildFormState(initial) {
     lessonTitle: source.lessonTitle || '',
     geometry: source.geometry || null,
     imageUrl: source.imageUrl || source.geometry?.imageUrl || '',
+    audioUrl: source.audioUrl || '',
+    ttsText: source.ttsText || '',
+    ttsLang: source.ttsLang || (source.subject === 'Tiếng Anh' ? 'en-US' : 'vi-VN'),
+    submissionMode: source.submissionMode || 'standard',
+    speakingTarget: source.speakingTarget || '',
     isActive: source.isActive !== false,
   };
 }
@@ -91,6 +101,7 @@ export default function QuestionFormComparison({ initial, onSaved, onCancel, onE
     setForm(previous => ({
       ...previous,
       type,
+      submissionMode: type !== 'essay' ? 'standard' : previous.submissionMode,
       options: type === 'comparison' ? ['<', '=', '>'] : type === 'essay' ? [] : ['', '', '', ''],
       answer: 0,
     }));
@@ -171,9 +182,53 @@ export default function QuestionFormComparison({ initial, onSaved, onCancel, onE
         <select value={form.type} onChange={event => setType(event.target.value)}>
           <option value="multiple-choice">Trắc nghiệm</option>
           <option value="comparison">{'So sánh · <, >, ='}</option>
-          <option value="essay">Tự luận</option>
+          <option value="essay">Tự luận / Speaking / Ảnh vở viết</option>
         </select>
       </label>
+      <label className="field">
+        Chế độ làm bài đa phương thức
+        <select
+          value={form.submissionMode || 'standard'}
+          onChange={event => {
+            const nextMode = event.target.value;
+            setForm(prev => ({
+              ...prev,
+              submissionMode: nextMode,
+              ...(nextMode !== 'standard' ? { type: 'essay', options: [], answer: 0 } : {}),
+            }));
+          }}
+        >
+          <option value="standard">Mặc định (Chọn / Điền đáp án)</option>
+          <option value="speaking">🎙 Luyện nói & Phát âm (Speaking)</option>
+          <option value="handwriting">📷 Nộp ảnh vở viết / Bài viết dài (Azota + AI)</option>
+        </select>
+      </label>
+      <label className="field">
+        Audio Nghe hiểu (URL MP3 — tuỳ chọn)
+        <input
+          placeholder="https://.../listening.mp3"
+          value={form.audioUrl || ''}
+          onChange={event => update('audioUrl', event.target.value)}
+        />
+      </label>
+      <label className="field">
+        Giọng đọc TTS phát âm
+        <select value={form.ttsLang || 'en-US'} onChange={event => update('ttsLang', event.target.value)}>
+          <option value="en-US">Tiếng Anh (Mỹ - en-US)</option>
+          <option value="en-GB">Tiếng Anh (Anh - en-GB)</option>
+          <option value="vi-VN">Tiếng Việt (vi-VN)</option>
+        </select>
+      </label>
+      {form.submissionMode === 'speaking' && (
+        <label className="field wide">
+          Câu mẫu cần học sinh phát âm (Speaking Target)
+          <input
+            placeholder="VD: She goes to school by bus every morning."
+            value={form.speakingTarget || ''}
+            onChange={event => update('speakingTarget', event.target.value)}
+          />
+        </label>
+      )}
       <label className="field">
         Trạng thái câu hỏi
         <select
