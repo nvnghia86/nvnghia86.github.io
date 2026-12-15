@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { CoursewareMediaGallery } from './CoursewareMediaViewer';
 import LiveSessionInteractionPanel from './LiveSessionInteractionPanel';
+import ClassStudentCaller from './ClassStudentCaller';
 import { decodeQuestionText } from './QuestionFormComparison';
 import './courseware.css';
 
@@ -42,6 +43,7 @@ export default function ClassTeachingPanel({ classId, classItem, api, disabled =
   const [allSyllabi, setAllSyllabi] = useState([]);
   const [sessionsHistory, setSessionsHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showInlineCaller, setShowInlineCaller] = useState(false);
 
   // Attach/Edit Class Syllabus modal state
   const [attachModal, setAttachModal] = useState(null); // null | { mode: 'create'|'edit', item? }
@@ -333,6 +335,13 @@ export default function ClassTeachingPanel({ classId, classItem, api, disabled =
               <button
                 type="button"
                 className="secondary-button"
+                onClick={() => setShowInlineCaller(v => !v)}
+              >
+                🛸 {showInlineCaller ? 'Ẩn Game Gọi Tên' : 'Game Gọi Tên / UFO'}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
                 onClick={handleSaveAttendance}
                 disabled={busySession || disabled}
               >
@@ -385,6 +394,22 @@ export default function ClassTeachingPanel({ classId, classItem, api, disabled =
           onSessionStateChange={() => handleOpenExistingSession(activeSession.id)}
           onError={onError}
         />
+
+        {showInlineCaller && (
+          <div className="cw-card">
+            <ClassStudentCaller
+              classId={classId}
+              teacherId={classItem?.teacherId || 'teacher'}
+              students={(activeSession.roster || []).map(st => ({
+                studentId: st.studentId,
+                nickname: st.nickname,
+                username: st.username || '',
+              }))}
+              api={api}
+              onError={onError}
+            />
+          </div>
+        )}
 
         {/* 1. LESSON MULTIMEDIA MATERIALS FOR TEACHING */}
         <div className="cw-card">
