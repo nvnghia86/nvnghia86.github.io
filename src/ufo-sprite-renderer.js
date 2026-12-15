@@ -60,7 +60,14 @@ export function createSpriteRenderer(canvas, atlas) {
     shadow(x, y, scale) { context.fillStyle = '#233e5530'; context.beginPath(); context.ellipse(x, y, scale * .28, scale * .1, 0, 0, Math.PI * 2); context.fill(); },
     name(student, x, y, targeted) {
       const image = nameFor(student), width = image.width / 2, height = image.height / 2;
-      if (targeted) { context.fillStyle = '#a5ffe7'; roundBox(context, x - width / 2 - 2, y - height - 2, width + 4, height + 4, 5); }
+      if (targeted) {
+        context.save();
+        context.shadowColor = '#67e8f9';
+        context.shadowBlur = 14;
+        context.fillStyle = '#a5ffe7';
+        roundBox(context, x - width / 2 - 3, y - height - 3, width + 6, height + 6, 6);
+        context.restore();
+      }
       context.drawImage(image, x - width / 2, y - height, width, height);
     },
     dispose() { names.clear(); context.clearRect(0, 0, canvas.width, canvas.height); },

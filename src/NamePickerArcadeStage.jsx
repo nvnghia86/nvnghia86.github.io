@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, use
 import { useTranslation } from 'react-i18next';
 import { Gift, Maximize, Minimize, Radio, Sparkles, Star } from 'lucide-react';
 import GameAudioControls from './GameAudioControls';
+import ConfettiFxCanvas from './ConfettiFxCanvas';
 import { useGameAudio } from './use-game-audio';
 import './ufo-game.css';
 import './name-picker-arcade.css';
@@ -20,11 +21,11 @@ const WHEEL_COLORS = [
 ];
 
 const MODE_TITLES = {
-  wheel: { icon: '🎡', worldVi: 'VÒNG QUAY MAY MẮN', worldEn: 'WHEEL OF NAMES' },
-  'duck-race': { icon: '🦆', worldVi: 'ĐƯỜNG ĐUA VỊT SÔNG XANH', worldEn: 'RIVER DUCK RACE' },
-  'claw-machine': { icon: '🏗️', worldVi: 'MÁY GẮP THÚ ARCADE', worldEn: 'ARCADE CLAW MACHINE' },
-  'slot-machine': { icon: '🎰', worldVi: 'MÁY QUAY SỐ JACKPOT', worldEn: 'JACKPOT SLOT REELS' },
-  'mystery-box': { icon: '🎁', worldVi: 'KHO BÁU HỘP QUÀ BÍ ẨN', worldEn: 'MYSTERY TREASURE BOXES' },
+  wheel: { icon: '🎡', worldVi: 'VÒNG QUAY 3D MAY MẮN', worldEn: '3D WHEEL OF NAMES' },
+  'duck-race': { icon: '🦆', worldVi: 'ĐƯỜNG ĐUA VỊT 3D SÔNG XANH', worldEn: '3D RIVER DUCK RACE' },
+  'claw-machine': { icon: '🏗️', worldVi: 'MÁY GẮP THÚ 3D ARCADE', worldEn: '3D ARCADE CLAW MACHINE' },
+  'slot-machine': { icon: '🎰', worldVi: 'MÁY QUAY SỐ 3D JACKPOT', worldEn: '3D JACKPOT SLOT REELS' },
+  'mystery-box': { icon: '🎁', worldVi: 'KHO BÁU HỘP QUÀ 3D', worldEn: '3D MYSTERY TREASURE BOXES' },
 };
 
 function seededNoise(seed) {
@@ -54,22 +55,34 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
 ) {
   const { t, i18n } = useTranslation('classWorkspace');
   const arenaRef = useRef(null);
+  const webglCanvasRef = useRef(null);
+  const overlayCanvasRef = useRef(null);
   const wheelCanvasRef = useRef(null);
+  const scene3dRef = useRef(null);
   const rafRef = useRef(null);
-  const latestRef = useRef({ onComplete, mission });
-  latestRef.current = { onComplete, mission };
+  const pendingBoxIndexRef = useRef(null);
 
+  const latestRef = useRef({ onComplete, onTriggerLaunch, mission });
+  latestRef.current = { onComplete, onTriggerLaunch, mission };
+
+  const [engineState, setEngineState] = useState('loading'); // 'loading' | '3d' | 'fallback'
+  const [quality, setQuality] = useState('auto');
   const [fullscreen, setFullscreen] = useState(false);
-  const [animProgress, setAnimProgress] = useState(0); // 0..1
+  const [animProgress, setAnimProgress] = useState(0); // 0..1 for HTML5 fallback
   const [wheelAngle, setWheelAngle] = useState(0);
   const [tappedBoxIndices, setTappedBoxIndices] = useState([]);
+  const [burstKey, setBurstKey] = useState(0);
+
   const sound = useGameAudio();
   const lastTickRef = useRef(-1);
+  const playedMissionIdRef = useRef(null);
+  const prevCapturedRef = useRef(0);
 
   const isEn = i18n.language?.startsWith('en');
   const meta = MODE_TITLES[mode] || MODE_TITLES.wheel;
+  const rosterKey = students.map(s => `${s.studentId}:${s.nickname}`).join('|');
 
-  // Audio unlock & celebratory completion cue
+  // Audio unlock & celebratory completion cue + HTML5 Confetti burst!
   const wasRunningRef = useRef(false);
   useEffect(() => {
     if (navigator.userActivation?.hasBeenActive) void sound.audio.unlock();
@@ -78,14 +91,107 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
   useEffect(() => {
     if (mission) {
       wasRunningRef.current = true;
+      prevCapturedRef.current = 0;
       sound.audio.play('start');
     } else if (wasRunningRef.current) {
       wasRunningRef.current = false;
-      if (capturedStudents.length > 0) {
+      if (capturedStudents.length > 0 && prevCapturedRef.current === 0) {
         sound.audio.play('success');
+        setBurstKey(k => k + 1);
       }
+      prevCapturedRef.current = capturedStudents.length;
     }
   }, [mission, capturedStudents.length, sound.audio]);
+
+  // Initialize Babylon.js 3D Engine (with graceful HTML5 Canvas/DOM fallback if WebGL unavailable)
+  useEffect(() => {
+    let cancelled = false;
+    setEngineState('loading');
+
+    import('./name-picker-3d-scene')
+      .then(async ({ createArcade3dScene }) => {
+        if (cancelled || !webglCanvasRef.current) return;
+        const controller = await createArcade3dScene(webglCanvasRef.current, {
+          overlayCanvas: overlayCanvasRef.current,
+          initialMode: mode,
+          onComplete: id => {
+            if (!cancelled) latestRef.current.onComplete?.(id);
+          },
+          onTick: () => {
+            if (!cancelled) sound.audio.play('tick');
+          },
+          onClawGrab: () => {
+            if (!cancelled) sound.audio.play('beam');
+          },
+          onInteract: info => {
+            if (cancelled || latestRef.current.mission) return;
+            if (info?.type === 'mystery-box' && typeof info.boxIndex === 'number') {
+              pendingBoxIndexRef.current = info.boxIndex;
+              setTappedBoxIndices([info.boxIndex]);
+            }
+            latestRef.current.onTriggerLaunch?.();
+          },
+          onFailure: () => {
+            if (!cancelled) {
+              scene3dRef.current?.dispose();
+              scene3dRef.current = null;
+              setEngineState('fallback');
+            }
+          },
+        });
+        if (cancelled) {
+          controller.dispose();
+          return;
+        }
+        scene3dRef.current = controller;
+        setEngineState('3d');
+      })
+      .catch(() => {
+        if (!cancelled) setEngineState('fallback');
+      });
+
+    return () => {
+      cancelled = true;
+      scene3dRef.current?.dispose();
+      scene3dRef.current = null;
+    };
+  }, []);
+
+  // Sync mode, students, reducedMotion, quality, and capturedStudents to Babylon.js 3D scene
+  useEffect(() => {
+    if (engineState === '3d') scene3dRef.current?.setMode(mode);
+  }, [engineState, mode]);
+
+  useEffect(() => {
+    if (engineState === '3d') scene3dRef.current?.setStudents(students);
+  }, [engineState, rosterKey]);
+
+  useEffect(() => {
+    if (engineState === '3d') scene3dRef.current?.setCapturedStudents(capturedStudents);
+  }, [engineState, capturedStudents]);
+
+  useEffect(() => {
+    if (engineState === '3d') scene3dRef.current?.setReducedMotion(reducedMotion);
+  }, [engineState, reducedMotion]);
+
+  useEffect(() => {
+    if (engineState === '3d') scene3dRef.current?.setQuality(quality);
+  }, [engineState, quality]);
+
+  useEffect(() => {
+    if (engineState !== '3d') return;
+    if (!mission) {
+      scene3dRef.current?.start(null);
+      playedMissionIdRef.current = null;
+      return;
+    }
+    if (playedMissionIdRef.current !== mission.id) {
+      playedMissionIdRef.current = mission.id;
+      const boxIdx = pendingBoxIndexRef.current;
+      pendingBoxIndexRef.current = null;
+      scene3dRef.current?.start(mission, boxIdx);
+    }
+  }, [engineState, mission]);
 
   useEffect(() => {
     const sync = () => {
@@ -111,33 +217,40 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
     ref,
     () => ({
       skip() {
+        if (engineState === '3d' && scene3dRef.current) {
+          scene3dRef.current.skip();
+        }
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
         setAnimProgress(1);
       },
       reset() {
+        if (engineState === '3d' && scene3dRef.current) {
+          scene3dRef.current.reset();
+        }
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
         setAnimProgress(0);
         setTappedBoxIndices([]);
       },
     }),
-    []
+    [engineState]
   );
 
-  // Compute wheel target rotation so slice of winnerIds[0] stops right under top pointer (-PI/2)
+  // =========================================================================
+  // HTML5 CANVAS FALLBACK LOOP (Runs when WebGL 3D is unavailable / headless)
+  // =========================================================================
   const targetWheelRotation = useMemo(() => {
     if (!mission || mode !== 'wheel' || !students.length) return 0;
     const primaryWinnerId = mission.winnerIds?.[0];
     const winnerIdx = Math.max(0, students.findIndex(s => s.studentId === primaryWinnerId));
     const sliceAngle = (Math.PI * 2) / students.length;
     const sliceCenter = winnerIdx * sliceAngle + sliceAngle / 2;
-    // Top pointer is at -PI/2 (or 3*PI/2). We want (sliceCenter + finalAngle) % 2PI == 3*PI/2
     const extraSpins = Math.PI * 2 * 6;
     const alignAngle = (Math.PI * 1.5 - sliceCenter + Math.PI * 4) % (Math.PI * 2);
     return extraSpins + alignAngle;
   }, [mission, mode, students]);
 
-  // Master animation loop for whichever game mode is active
   useEffect(() => {
+    if (engineState === '3d') return undefined;
     if (!mission) {
       setAnimProgress(0);
       lastTickRef.current = -1;
@@ -198,14 +311,18 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [mission, mode, reducedMotion, students.length, targetWheelRotation, sound.audio]);
+  }, [engineState, mission, mode, reducedMotion, students.length, targetWheelRotation, sound.audio]);
 
-  // Draw Wheel of Names Canvas
   useEffect(() => {
-    if (mode !== 'wheel') return;
+    if (engineState === '3d' || mode !== 'wheel') return;
     const canvas = wheelCanvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    let ctx = null;
+    try {
+      ctx = canvas.getContext('2d');
+    } catch {
+      return;
+    }
     if (!ctx) return;
 
     const size = 360;
@@ -224,7 +341,6 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
     const list = students.length > 0 ? students : [{ studentId: 'empty', nickname: '—' }];
     const slice = (Math.PI * 2) / list.length;
 
-    // Outer golden rim
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2);
     ctx.fillStyle = '#facc15';
@@ -243,7 +359,6 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.stroke();
 
-      // Student name along slice radius
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(startA + slice / 2);
@@ -258,9 +373,8 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
     });
 
     ctx.restore();
-  }, [mode, students, wheelAngle]);
+  }, [engineState, mode, students, wheelAngle]);
 
-  // Duck Race lanes (up to 14 visible ducks, always including all mission winners!)
   const duckRacers = useMemo(() => {
     if (mode !== 'duck-race') return [];
     const winnerSet = new Set(mission?.winnerIds || capturedStudents.map(s => s.studentId));
@@ -270,11 +384,11 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
     return [...winners, ...others];
   }, [mode, students, mission, capturedStudents]);
 
-  // Mystery boxes count (up to 15 boxes on screen)
   const mysteryBoxCount = Math.min(15, Math.max(4, students.length || 6));
 
   function handleMysteryBoxClick(boxIndex) {
     if (mission || !students.length) return;
+    pendingBoxIndexRef.current = boxIndex;
     setTappedBoxIndices([boxIndex]);
     onTriggerLaunch?.(boxIndex);
   }
@@ -290,7 +404,6 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
     return base;
   }, [mission, capturedStudents.length, tappedBoxIndices, mysteryBoxCount]);
 
-  // Status text
   const statusText = mission
     ? mode === 'wheel'
       ? t('spinningWheel')
@@ -308,6 +421,7 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
       ref={arenaRef}
       className={`arcade-picker-stage mode-${mode} ${fullscreen ? 'arcade-fullscreen ufo-game-fullscreen' : ''}`}
       data-arcade-mode={mode}
+      data-render-engine={engineState === '3d' ? 'babylon-3d' : 'html5-fallback'}
       aria-busy={Boolean(mission)}
     >
       {/* Accessible roster list matching UfoGameStage */}
@@ -317,11 +431,46 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
         ))}
       </ul>
 
+      {/* 3D Babylon.js WebGL Stage + Projected HTML5 Canvas 2D Label Layer + HTML5 Confetti FX */}
+      <canvas
+        ref={webglCanvasRef}
+        className="arcade-webgl-canvas"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          display: engineState === 'fallback' ? 'none' : 'block',
+          zIndex: 1,
+        }}
+        aria-label={isEn ? meta.worldEn : meta.worldVi}
+      />
+      <canvas
+        ref={overlayCanvasRef}
+        className="arcade-overlay-canvas"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          pointerEvents: 'none',
+          display: engineState === '3d' ? 'block' : 'none',
+          zIndex: 2,
+        }}
+        aria-hidden="true"
+      />
+      <ConfettiFxCanvas burstTrigger={burstKey} reducedMotion={reducedMotion} />
+
       {/* Top HUD */}
       <div className="ufo-game-hud">
         <span className="ufo-game-world">
           <span>{meta.icon}</span>
           {isEn ? meta.worldEn : meta.worldVi}
+          {engineState === '3d' && (
+            <em style={{ fontStyle: 'normal', fontSize: '9px', background: 'rgba(16,185,129,0.28)', color: '#a7f3d0', padding: '1px 6px', borderRadius: 99 }}>
+              3D WebGL
+            </em>
+          )}
         </span>
         <span className="ufo-game-roster">
           <Radio size={14} />
@@ -334,7 +483,7 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
         <span>{statusText}</span>
       </div>
 
-      {/*FullScreen & Audio Controls */}
+      {/* FullScreen, Quality & Audio Controls */}
       <button
         type="button"
         className="ufo-game-fullscreen-button"
@@ -344,205 +493,190 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
       >
         {fullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
       </button>
+      {engineState === '3d' && (
+        <label className="ufo-game-quality">
+          <span>{t('gameQuality')}</span>
+          <select aria-label={t('gameQuality')} value={quality} onChange={e => setQuality(e.target.value)}>
+            <option value="auto">{t('gameQualityAuto')}</option>
+            <option value="smooth">{t('gameQualitySmooth')}</option>
+            <option value="high">{t('gameQualityHigh')}</option>
+          </select>
+        </label>
+      )}
       <GameAudioControls {...sound} />
 
       {/* ================================================================= */}
-      {/* 1. WHEEL OF NAMES                                                 */}
+      {/* HTML5 FALLBACK UI (Active only when WebGL is unavailable)         */}
       {/* ================================================================= */}
-      {mode === 'wheel' && (
-        <div className="wheel-arena">
-          <div className="wheel-pointer" aria-hidden="true" />
-          <canvas
-            ref={wheelCanvasRef}
-            style={{ width: '100%', height: '100%', borderRadius: '50%' }}
-            aria-label="Vòng quay gọi tên học sinh"
-          />
-          <button
-            type="button"
-            className="wheel-center-btn"
-            disabled={Boolean(mission) || !students.length}
-            onClick={() => onTriggerLaunch?.()}
-          >
-            {mission ? '•••' : 'QUAY'}
-          </button>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* 2. RIVER DUCK RACE                                                */}
-      {/* ================================================================= */}
-      {mode === 'duck-race' && (
-        <div className="duck-race-track" aria-label="Đường đua vịt gọi tên học sinh">
-          <div className="duck-finish-line" aria-hidden="true" />
-          {duckRacers.map((st, idx) => {
-            const winnerRank = (mission?.winnerIds || []).indexOf(st.studentId);
-            const isWinner = winnerRank !== -1;
-            const noiseA = seededNoise((mission?.id || 1) * 31 + idx * 7);
-            const noiseB = seededNoise((mission?.id || 1) * 17 + idx * 13);
-
-            let progressX = 3; // start at 3%
-            if (mission) {
-              const p = animProgress;
-              const surge = Math.sin(p * Math.PI) * (isWinner ? 0.08 * noiseA : 0.19 * noiseB);
-              const targetEnd = isWinner
-                ? 85 - winnerRank * 2.5
-                : 58 + noiseA * 21;
-              progressX = 3 + Math.min(86, (p * targetEnd) + surge * 25);
-            } else if (capturedStudents.some(c => c.studentId === st.studentId)) {
-              progressX = 85;
-            }
-
-            return (
-              <div className="duck-lane" key={st.studentId}>
-                <div className="duck-racer" style={{ left: `${progressX}%` }}>
-                  <span className="duck-sprite" aria-hidden="true">🦆</span>
-                  <span className={`duck-name-tag ${!mission && capturedStudents.some(c => c.studentId === st.studentId) ? 'winner' : ''}`}>
-                    {st.nickname}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* 3. ARCADE CLAW MACHINE                                            */}
-      {/* ================================================================= */}
-      {mode === 'claw-machine' && (() => {
-        const p = mission ? animProgress : 0;
-        // Phase 1 (0..0.4): scan X across pit to target X (50%)
-        // Phase 2 (0.4..0.68): drop cable down
-        // Phase 3 (0.68..1): lift grabbed capsule up!
-        const clawX = !mission
-          ? 50
-          : p < 0.4
-          ? 20 + Math.sin(p * Math.PI * 5) * 28 + (p / 0.4) * 30
-          : 50;
-        const cableHeight = !mission
-          ? 26
-          : p < 0.4
-          ? 26
-          : p < 0.68
-          ? 26 + ((p - 0.4) / 0.28) * 145
-          : 171 - ((p - 0.68) / 0.32) * 135;
-        const hasGrabbed = Boolean(mission && p >= 0.66);
-        const grabbedNames = (mission?.winnerIds || [])
-          .map(id => students.find(s => s.studentId === id)?.nickname)
-          .filter(Boolean)
-          .join(' · ');
-
-        return (
-          <div className="claw-cabinet" aria-label="Máy gắp thú gọi tên học sinh">
-            <div className="claw-rail" />
-            <div className="claw-carriage" style={{ left: `${Math.min(84, Math.max(16, clawX))}%` }}>
-              <div className="claw-cable" style={{ height: `${cableHeight}px` }} />
-              <div className="claw-head" aria-hidden="true">{hasGrabbed ? '✊' : '🪝'}</div>
-              {hasGrabbed && grabbedNames && (
-                <div className="claw-grabbed-capsule">✨ {grabbedNames}</div>
-              )}
+      {engineState !== '3d' && (
+        <>
+          {mode === 'wheel' && (
+            <div className="wheel-arena" style={{ zIndex: 3 }}>
+              <div className="wheel-pointer" aria-hidden="true" />
+              <canvas
+                ref={wheelCanvasRef}
+                style={{ width: '100%', height: '100%', borderRadius: '50%' }}
+                aria-label="Vòng quay gọi tên học sinh"
+              />
+              <button
+                type="button"
+                className="wheel-center-btn"
+                disabled={Boolean(mission) || !students.length}
+                onClick={() => onTriggerLaunch?.()}
+              >
+                {mission ? '•••' : 'QUAY'}
+              </button>
             </div>
+          )}
 
-            <div className="claw-pit">
-              {students.slice(0, 28).map((st, idx) => (
-                <span
-                  key={st.studentId}
-                  className="claw-capsule"
-                  style={{ background: WHEEL_COLORS[idx % WHEEL_COLORS.length] }}
-                >
-                  {st.nickname}
-                </span>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
+          {mode === 'duck-race' && (
+            <div className="duck-race-track" style={{ zIndex: 3 }} aria-label="Đường đua vịt gọi tên học sinh">
+              <div className="duck-finish-line" aria-hidden="true" />
+              {duckRacers.map((st, idx) => {
+                const winnerRank = (mission?.winnerIds || []).indexOf(st.studentId);
+                const isWinner = winnerRank !== -1;
+                const noiseA = seededNoise((mission?.id || 1) * 31 + idx * 7);
+                const noiseB = seededNoise((mission?.id || 1) * 17 + idx * 13);
 
-      {/* ================================================================= */}
-      {/* 4. JACKPOT SLOT MACHINE                                           */}
-      {/* ================================================================= */}
-      {mode === 'slot-machine' && (() => {
-        const winners = (mission?.winnerIds || capturedStudents.map(s => s.studentId))
-          .map(id => students.find(s => s.studentId === id))
-          .filter(Boolean);
-        const reelTargets =
-          winners.length === 1
-            ? [winners[0], winners[0], winners[0]]
-            : [0, 1, 2].map(i => winners[i % Math.max(1, winners.length)] || students[i % Math.max(1, students.length)]);
-
-        const lockThresholds = [0.48, 0.74, 0.96];
-
-        return (
-          <div className="slot-cabinet" aria-label="Máy quay Jackpot gọi tên học sinh">
-            <div className="slot-marquee">
-              <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-              SUPER CLASSROOM JACKPOT
-            </div>
-            <div className="slot-reels">
-              {[0, 1, 2].map(reelIdx => {
-                const locked = !mission ? capturedStudents.length > 0 : animProgress >= lockThresholds[reelIdx];
-                const rollingIndex = Math.floor(animProgress * 38 + reelIdx * 5) % Math.max(1, students.length);
-                const displayStudent = locked
-                  ? reelTargets[reelIdx]
-                  : students[rollingIndex];
+                let progressX = 3;
+                if (mission) {
+                  const p = animProgress;
+                  const surge = Math.sin(p * Math.PI) * (isWinner ? 0.08 * noiseA : 0.19 * noiseB);
+                  const targetEnd = isWinner ? 85 - winnerRank * 2.5 : 58 + noiseA * 21;
+                  progressX = 3 + Math.min(86, p * targetEnd + surge * 25);
+                } else if (capturedStudents.some(c => c.studentId === st.studentId)) {
+                  progressX = 85;
+                }
 
                 return (
-                  <div key={reelIdx} className={`slot-reel-window ${locked ? 'locked' : ''}`}>
-                    <small style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700 }}>
-                      {winners.length > 1 ? `LƯỢT #${reelIdx + 1}` : `CUỘN #${reelIdx + 1}`}
-                    </small>
-                    <div className="slot-reel-name">
-                      {displayStudent ? displayStudent.nickname : '🎲 ? ? ?'}
+                  <div className="duck-lane" key={st.studentId}>
+                    <div className="duck-racer" style={{ left: `${progressX}%` }}>
+                      <span className="duck-sprite" aria-hidden="true">🦆</span>
+                      <span className={`duck-name-tag ${!mission && capturedStudents.some(c => c.studentId === st.studentId) ? 'winner' : ''}`}>
+                        {st.nickname}
+                      </span>
                     </div>
                   </div>
                 );
               })}
             </div>
-          </div>
-        );
-      })()}
+          )}
 
-      {/* ================================================================= */}
-      {/* 5. MYSTERY TREASURE BOXES (Smartboard Touch Interactive!)         */}
-      {/* ================================================================= */}
-      {mode === 'mystery-box' && (
-        <div className="mystery-grid" aria-label="Hộp quà bí ẩn gọi tên học sinh">
-          {Array.from({ length: mysteryBoxCount }, (_, boxIdx) => {
-            const activeSlot = activeBoxes.indexOf(boxIdx);
-            const isTargetBox = activeSlot !== -1;
-            const isShaking = Boolean(mission && isTargetBox);
-            const isOpened = Boolean(!mission && capturedStudents.length > 0 && isTargetBox);
-            const revealedStudent = isOpened ? capturedStudents[activeSlot % capturedStudents.length] : null;
+          {mode === 'claw-machine' &&
+            (() => {
+              const p = mission ? animProgress : 0;
+              const clawX = !mission
+                ? 50
+                : p < 0.4
+                ? 20 + Math.sin(p * Math.PI * 5) * 28 + (p / 0.4) * 30
+                : 50;
+              const cableHeight = !mission
+                ? 26
+                : p < 0.4
+                ? 26
+                : p < 0.68
+                ? 26 + ((p - 0.4) / 0.28) * 145
+                : 171 - ((p - 0.68) / 0.32) * 135;
+              const hasGrabbed = Boolean(mission && p >= 0.66);
+              const grabbedNames = (mission?.winnerIds || [])
+                .map(id => students.find(s => s.studentId === id)?.nickname)
+                .filter(Boolean)
+                .join(' · ');
 
-            return (
-              <button
-                key={boxIdx}
-                type="button"
-                className={`mystery-box-card ${isShaking ? 'shaking' : ''} ${isOpened ? 'opened' : ''}`}
-                disabled={Boolean(mission) || !students.length}
-                onClick={() => handleMysteryBoxClick(boxIdx)}
-              >
-                <span style={{ fontSize: '1.85rem' }} aria-hidden="true">
-                  {isOpened ? '🌟' : '🎁'}
-                </span>
-                <strong style={{ fontSize: '0.84rem', textAlign: 'center' }}>
-                  {revealedStudent ? revealedStudent.nickname : `Hộp #${boxIdx + 1}`}
-                </strong>
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <div className="claw-cabinet" style={{ zIndex: 3 }} aria-label="Máy gắp thú gọi tên học sinh">
+                  <div className="claw-rail" />
+                  <div className="claw-carriage" style={{ left: `${Math.min(84, Math.max(16, clawX))}%` }}>
+                    <div className="claw-cable" style={{ height: `${cableHeight}px` }} />
+                    <div className="claw-head" aria-hidden="true">{hasGrabbed ? '✊' : '🪝'}</div>
+                    {hasGrabbed && grabbedNames && <div className="claw-grabbed-capsule">✨ {grabbedNames}</div>}
+                  </div>
+                  <div className="claw-pit">
+                    {students.slice(0, 28).map((st, idx) => (
+                      <span key={st.studentId} className="claw-capsule" style={{ background: WHEEL_COLORS[idx % WHEEL_COLORS.length] }}>
+                        {st.nickname}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+          {mode === 'slot-machine' &&
+            (() => {
+              const winners = (mission?.winnerIds || capturedStudents.map(s => s.studentId))
+                .map(id => students.find(s => s.studentId === id))
+                .filter(Boolean);
+              const reelTargets =
+                winners.length === 1
+                  ? [winners[0], winners[0], winners[0]]
+                  : [0, 1, 2].map(i => winners[i % Math.max(1, winners.length)] || students[i % Math.max(1, students.length)]);
+              const lockThresholds = [0.48, 0.74, 0.96];
+
+              return (
+                <div className="slot-cabinet" style={{ zIndex: 3 }} aria-label="Máy quay Jackpot gọi tên học sinh">
+                  <div className="slot-marquee">
+                    <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                    SUPER CLASSROOM JACKPOT
+                  </div>
+                  <div className="slot-reels">
+                    {[0, 1, 2].map(reelIdx => {
+                      const locked = !mission ? capturedStudents.length > 0 : animProgress >= lockThresholds[reelIdx];
+                      const rollingIndex = Math.floor(animProgress * 38 + reelIdx * 5) % Math.max(1, students.length);
+                      const displayStudent = locked ? reelTargets[reelIdx] : students[rollingIndex];
+
+                      return (
+                        <div key={reelIdx} className={`slot-reel-window ${locked ? 'locked' : ''}`}>
+                          <small style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700 }}>
+                            {winners.length > 1 ? `LƯỢT #${reelIdx + 1}` : `CUỘN #${reelIdx + 1}`}
+                          </small>
+                          <div className="slot-reel-name">{displayStudent ? displayStudent.nickname : '🎲 ? ? ?'}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+          {mode === 'mystery-box' && (
+            <div className="mystery-grid" style={{ zIndex: 3 }} aria-label="Hộp quà bí ẩn gọi tên học sinh">
+              {Array.from({ length: mysteryBoxCount }, (_, boxIdx) => {
+                const activeSlot = activeBoxes.indexOf(boxIdx);
+                const isTargetBox = activeSlot !== -1;
+                const isShaking = Boolean(mission && isTargetBox);
+                const isOpened = Boolean(!mission && capturedStudents.length > 0 && isTargetBox);
+                const revealedStudent = isOpened ? capturedStudents[activeSlot % capturedStudents.length] : null;
+
+                return (
+                  <button
+                    key={boxIdx}
+                    type="button"
+                    className={`mystery-box-card ${isShaking ? 'shaking' : ''} ${isOpened ? 'opened' : ''}`}
+                    disabled={Boolean(mission) || !students.length}
+                    onClick={() => handleMysteryBoxClick(boxIdx)}
+                  >
+                    <span style={{ fontSize: '1.85rem' }} aria-hidden="true">{isOpened ? '🌟' : '🎁'}</span>
+                    <strong style={{ fontSize: '0.84rem', textAlign: 'center' }}>
+                      {revealedStudent ? revealedStudent.nickname : `Hộp #${boxIdx + 1}`}
+                    </strong>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       {/* Optional Teacher Question / Prompt Overlay */}
       {prompt && (
-        <div className="ufo-game-question">
+        <div className="ufo-game-question" style={{ zIndex: 8 }}>
           <small>{t('gameTask')}</small>
           <p>{prompt}</p>
         </div>
       )}
 
-      {/* Celebratory Winner Modal (identical structure to UfoGameStage + optional +1 Star reward!) */}
+      {/* Celebratory Winner Modal */}
       {capturedStudents.length > 0 &&
         (showResults ? (
           <section
@@ -550,6 +684,7 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
             role="region"
             aria-live="polite"
             aria-label={t('selected')}
+            style={{ zIndex: 10 }}
           >
             <div className="ufo-game-results-heading">
               <h3>🎉 {t('selected')}</h3>
@@ -577,7 +712,7 @@ const NamePickerArcadeStage = forwardRef(function NamePickerArcadeStage(
             </div>
           </section>
         ) : (
-          <button type="button" className="ufo-game-last-results" onClick={onShowResults}>
+          <button type="button" className="ufo-game-last-results" style={{ zIndex: 8 }} onClick={onShowResults}>
             <Gift size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
             {capturedStudents.map(s => s.nickname).join(' · ')}
           </button>

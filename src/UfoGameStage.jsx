@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } f
 import { useTranslation } from 'react-i18next';
 import { Orbit, Radio, RefreshCw, Maximize, Minimize } from 'lucide-react';
 import GameAudioControls from './GameAudioControls';
+import ConfettiFxCanvas from './ConfettiFxCanvas';
 import { useGameAudio } from './use-game-audio';
 import './ufo-game.css';
 
@@ -20,7 +21,16 @@ const UfoGameStage = forwardRef(function UfoGameStage({ students, mission, reduc
   const [quality, setQuality] = useState('auto');
   const sound = useGameAudio();
   const lastSound = useRef(null);
+  const [burstKey, setBurstKey] = useState(0);
+  const prevCapturedRef = useRef(0);
   const rosterKey = students.map(student => `${student.studentId}:${student.nickname}`).join('|');
+
+  useEffect(() => {
+    if (!mission && capturedStudents.length > 0 && prevCapturedRef.current === 0) {
+      setBurstKey(k => k + 1);
+    }
+    prevCapturedRef.current = !mission ? capturedStudents.length : 0;
+  }, [mission, capturedStudents.length]);
 
   useEffect(() => {
     sound.audio.setMusic('ufo');
@@ -92,6 +102,7 @@ const UfoGameStage = forwardRef(function UfoGameStage({ students, mission, reduc
   return <div className={`ufo-game ${fullscreen ? 'ufo-game-fullscreen' : ''}`} ref={arenaRef} data-scene-state={status} data-flight-phase={mission ? progress.phase : 'idle'} aria-busy={!!mission}>
     <canvas ref={spriteCanvasRef} className="ufo-game-sprites" role="img" aria-label={t('gameCanvasLabel')} />
     <canvas ref={canvasRef} className="ufo-game-canvas" aria-hidden="true" />
+    <ConfettiFxCanvas burstTrigger={burstKey} reducedMotion={reducedMotion} />
     <ul className="ufo-game-roster-accessible" aria-label={t('presence')}>{students.map(student => <li key={student.studentId}>{student.nickname}</li>)}</ul>
     <div className="ufo-game-hud"><span className="ufo-game-world"><Orbit size={15} />{t('gameWorld')}</span><span className="ufo-game-roster"><Radio size={14} />{t('students', { count: students.length })}</span></div>
     <div className="ufo-game-transmission" role="status"><i aria-hidden="true" /><span>{t(phase)}</span>{mission && <b>{t('gameProgress', { count: progress.captured || 0, total: mission.winnerIds.length })}</b>}</div>

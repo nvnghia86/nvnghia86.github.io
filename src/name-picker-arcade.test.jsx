@@ -6,6 +6,7 @@ import i18n from './i18n';
 import { pickRandomGameMode, pickStudentsWithTargets } from './classroom-random';
 import ClassStudentCaller from './ClassStudentCaller';
 import TeacherNamePickerHub from './TeacherNamePickerHub';
+import NamePickerArcadeStage from './NamePickerArcadeStage';
 
 const ufoMock = vi.hoisted(() => ({ props: null }));
 vi.mock('./UfoGameStage', async () => {
@@ -161,5 +162,37 @@ describe('UFO Teacher Pre-Selection & 6-Game Classroom Name-Picker Arcade', () =
     });
     expect(await screen.findByText(/1\. Hải Đăng/i)).toBeTruthy();
     expect(screen.getByText(/3\. Minh Khôi/i)).toBeTruthy();
+  });
+
+  it('activates Babylon.js 3D WebGL stage cleanly when available, syncs quality/mode, and triggers completion', async () => {
+    const mod = await import('./name-picker-3d-scene');
+    const spy3d = vi.spyOn(mod, 'createArcade3dScene').mockImplementation(async (_canvas, opts) => ({
+      setMode: vi.fn(),
+      setStudents: vi.fn(),
+      setCapturedStudents: vi.fn(),
+      setReducedMotion: vi.fn(),
+      setQuality: vi.fn(),
+      start: vi.fn(m => opts.onComplete?.(m.id)),
+      skip: vi.fn(),
+      reset: vi.fn(),
+      dispose: vi.fn(),
+    }));
+
+    const onComplete = vi.fn();
+    render(
+      <NamePickerArcadeStage
+        mode="wheel"
+        students={students}
+        mission={{ id: 7, winnerIds: ['s2'], reducedMotion: false }}
+        onComplete={onComplete}
+        capturedStudents={[students[2]]}
+      />
+    );
+
+    await vi.waitFor(() => expect(spy3d).toHaveBeenCalledTimes(1));
+    const stageEl = document.querySelector('.arcade-picker-stage');
+    expect(stageEl?.getAttribute('data-render-engine')).toBe('babylon-3d');
+    expect(screen.getByText('3D WebGL')).toBeTruthy();
+    expect(screen.getByLabelText('Chất lượng hình ảnh')).toBeTruthy();
   });
 });

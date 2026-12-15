@@ -4,6 +4,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -85,13 +86,26 @@ export async function createUfoScene(canvas, { spriteCanvas, onProgress, onCompl
     sphere('ufo-light', i % 2 ? '#ffdd8b' : '#a8ffed', [Math.cos(a) * 1.55, -0.06, Math.sin(a) * 1.35], [0.2, 0.14, 0.2], ufoLights, 0.9);
   }
   mergeByMaterial(ufoLights.getChildMeshes(), ufoLights);
-  const beam = finish(CreateCylinder('tractor-beam', { height: 1, diameterTop: 0.65, diameterBottom: 3.2, tessellation: 32, cap: 0 }, scene), '#92ffe5', null, [0, 3.2, 0], [1, 6.4, 1], 0.85, 0.18);
+  const beam = finish(CreateCylinder('tractor-beam', { height: 1, diameterTop: 0.65, diameterBottom: 3.35, tessellation: 32, cap: 0 }, scene), '#7dffea', null, [0, 3.2, 0], [1, 6.4, 1], 0.9, 0.16);
   beam.material.backFaceCulling = false; beam.isVisible = false;
-  const beamPool = finish(CreateDisc('beam-pool', { radius: 1.75, tessellation: 40 }, scene), '#a0ffe0', null, [0, 0.2, 0], null, 0.8, 0.35);
+  const beamCore = finish(CreateCylinder('tractor-beam-core', { height: 1, diameterTop: 0.25, diameterBottom: 1.55, tessellation: 24, cap: 0 }, scene), '#dcfff9', null, [0, 3.2, 0], [1, 6.4, 1], 1.2, 0.24);
+  beamCore.material.backFaceCulling = false; beamCore.isVisible = false;
+  const beamPool = finish(CreateDisc('beam-pool', { radius: 1.9, tessellation: 40 }, scene), '#a0ffe0', null, [0, 0.2, 0], null, 0.95, 0.38);
   beamPool.rotation.x = Math.PI / 2; beamPool.isVisible = false;
+  const beamLight = new PointLight('ufo-beam-light', new Vector3(0, 1.5, 0), scene);
+  beamLight.diffuse = Color3.FromHexString('#7dffea');
+  beamLight.intensity = 0;
+  beamLight.range = 10;
   const rings = Array.from({ length: 4 }, (_, i) => {
-    const ring = finish(CreateTorus(`beam-ring-${i}`, { diameter: 2.2, thickness: 0.035, tessellation: 24 }, scene), '#aaffeb', null, null, null, 0.8, 0.55);
+    const ring = finish(CreateTorus(`beam-ring-${i}`, { diameter: 2.35, thickness: 0.04, tessellation: 28 }, scene), '#aaffeb', null, null, null, 0.9, 0.62);
     ring.isVisible = false; return ring;
+  });
+  const shockRing = finish(CreateTorus('beam-shock', { diameter: 3.4, thickness: 0.05, tessellation: 32 }, scene), '#e0fff9', null, [0, 0.22, 0], null, 1.0, 0.45);
+  shockRing.isVisible = false;
+  const beamMotes = Array.from({ length: 10 }, (_, i) => {
+    const mote = finish(CreateSphere(`beam-mote-${i}`, { diameter: 0.14, segments: 6 }, scene), i % 2 ? '#fef08a' : '#a5ffe7', null, null, null, 1.1, 0.85);
+    mote.isVisible = false;
+    return mote;
   });
 
 
@@ -137,7 +151,16 @@ export async function createUfoScene(canvas, { spriteCanvas, onProgress, onCompl
     elapsed = 0; flightIndex = -1; lastPhase = ''; reducedMotion = reduce; lastUfo.copyFrom(ufo.position);
     if (!plan.winners.length) { plan = null; queueMicrotask(() => { if (!disposed) onComplete(); }); }
   }
-  function cancel() { plan = null; beam.isVisible = false; beamPool.isVisible = false; rings.forEach(ring => { ring.isVisible = false; }); }
+  function cancel() {
+    plan = null;
+    beam.isVisible = false;
+    beamCore.isVisible = false;
+    beamPool.isVisible = false;
+    shockRing.isVisible = false;
+    beamLight.intensity = 0;
+    rings.forEach(ring => { ring.isVisible = false; });
+    beamMotes.forEach(m => { m.isVisible = false; });
+  }
   function finishFlight() {
     if (!plan) return;
     const winners = plan.winners;
@@ -191,11 +214,28 @@ export async function createUfoScene(canvas, { spriteCanvas, onProgress, onCompl
       const t = ease(frame.progress); ufo.position.set(mix(lastUfo.x, 0, t), mix(lastUfo.y, 6.5, t), mix(lastUfo.z, 0, t));
     } else if (frame.phase === 'capture') {
       const t = ease(frame.progress / .32); ufo.position.set(mix(lastUfo.x, batchOrigin.x, t), 6.5 + Math.sin(clock * 2) * .08, mix(lastUfo.z, batchOrigin.z, t));
-      const lit = frame.progress > .27 && frame.progress < .97; beam.isVisible = lit; beamPool.isVisible = lit;
-      beam.position.set(ufo.position.x, 3.4, ufo.position.z); beamPool.position.set(ufo.position.x, .2, ufo.position.z);
-      rings.forEach((ring, i) => { const t = (clock * .8 + i / 4) % 1; ring.isVisible = lit; ring.position.set(ufo.position.x, .3 + t * 5.8, ufo.position.z); ring.scaling.setAll(1 - t * .72); });
+      const lit = frame.progress > .27 && frame.progress < .97;
+      beam.isVisible = lit; beamCore.isVisible = lit; beamPool.isVisible = lit; shockRing.isVisible = lit;
+      beamLight.intensity = lit ? 1.8 : 0;
+      beamLight.position.set(ufo.position.x, 1.4, ufo.position.z);
+      beam.position.set(ufo.position.x, 3.4, ufo.position.z);
+      beamCore.position.set(ufo.position.x, 3.4, ufo.position.z);
+      beamCore.rotation.y += dt * 2.5;
+      beamPool.position.set(ufo.position.x, .2, ufo.position.z);
+      beamPool.scaling.setAll(1 + Math.sin(clock * 7) * 0.06);
+      const shockP = (clock * 1.1) % 1;
+      shockRing.position.set(ufo.position.x, 0.22, ufo.position.z);
+      shockRing.scaling.setAll(0.45 + shockP * 1.15);
+      rings.forEach((ring, i) => { const rt = (clock * .85 + i / 4) % 1; ring.isVisible = lit; ring.position.set(ufo.position.x, .3 + rt * 5.8, ufo.position.z); ring.scaling.setAll(1 - rt * .72); });
+      beamMotes.forEach((mote, i) => {
+        const mt = (clock * 0.9 + i / beamMotes.length) % 1;
+        const spin = mt * Math.PI * 5 + i * 0.9;
+        const rad = (1 - mt * 0.72) * 1.15;
+        mote.isVisible = lit;
+        mote.position.set(ufo.position.x + Math.cos(spin) * rad, 0.35 + mt * 5.8, ufo.position.z + Math.sin(spin) * rad);
+      });
     } else if (frame.phase === 'departure') {
-      beam.isVisible = false; beamPool.isVisible = false; rings.forEach(ring => { ring.isVisible = false; }); ufo.position.y = 6.5 + ease(frame.progress) * 5; ufo.position.z -= dt * 4;
+      beam.isVisible = false; beamCore.isVisible = false; beamPool.isVisible = false; shockRing.isVisible = false; beamLight.intensity = 0; rings.forEach(ring => { ring.isVisible = false; }); beamMotes.forEach(m => { m.isVisible = false; }); ufo.position.y = 6.5 + ease(frame.progress) * 5; ufo.position.z -= dt * 4;
     }
     ufo.rotation.z = reducedMotion ? 0 : Math.sin(clock * 1.5) * .025; ufoLights.rotation.y += reducedMotion ? 0 : dt * .6;
     const panic = !!frame && frame.phase !== 'departure';
